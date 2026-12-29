@@ -70,6 +70,8 @@ Modelled on Worktime's. It comes after the settings window, because it shows the
 - [ ] The finish page offers to start SlickClock at sign-in, and shows where the tray icon is
 - [ ] Each page says in one line what else Settings has. The finish page links straight to pages of Settings:
       Clock, Position, Words and Help, for the parts that are on. A link saves the choices and closes the wizard first.
+- [ ] The welcome page shows pictures of the clock and the bar, and says what each does. Only what can be clicked or
+      changed has a border; text to read never looks like a button.
 - [ ] Back on every page, and a fixed "Step 2 of 5"
 - [ ] "Maybe later" asks again at the next start. A start at sign-in never opens it.
 - [ ] It starts from the settings that ElevenClock-rs and older versions already have
