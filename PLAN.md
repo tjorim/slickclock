@@ -20,7 +20,7 @@
 - [ ] Tell people about the clock's problems and updates, which its own tray icon used to do
 - [x] SlickClock's own name in the settings window
 - [x] Its own icon there and on `slickclock.exe`
-- [ ] Its own name on the Support page
+- [x] Its own name and version on the Support page
 - [ ] Clicking the clock can open the command bar
 - [ ] Words for the clock, such as opening its calendar and settings
 - [ ] Hide the bar's own clock when the taskbar clock is showing

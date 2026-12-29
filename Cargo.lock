@@ -30,7 +30,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "clock-core"
 version = "0.6.0"
-source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=85c2452981d700aea1d08efaeea2733ca21d9562#85c2452981d700aea1d08efaeea2733ca21d9562"
+source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=9a35babd84c9744fa79b5d921a19c570e81198f1#9a35babd84c9744fa79b5d921a19c570e81198f1"
 dependencies = [
  "time",
 ]
@@ -38,7 +38,7 @@ dependencies = [
 [[package]]
 name = "clock-windows"
 version = "0.6.0"
-source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=85c2452981d700aea1d08efaeea2733ca21d9562#85c2452981d700aea1d08efaeea2733ca21d9562"
+source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=9a35babd84c9744fa79b5d921a19c570e81198f1#9a35babd84c9744fa79b5d921a19c570e81198f1"
 dependencies = [
  "clock-core",
  "libc",
@@ -226,7 +226,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "slickclock"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blurt",
  "clock-windows",

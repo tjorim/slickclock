@@ -583,6 +583,19 @@ impl<F: Fn(Ask)> Container for Pages<F> {
         "SlickClock".into()
     }
 
+    fn version(&self) -> String {
+        env!("CARGO_PKG_VERSION").into()
+    }
+
+    fn problem_url(&self) -> String {
+        "https://github.com/tjorim/slickclock/issues/new".into()
+    }
+
+    /// For `cal` in the command bar.
+    fn opens_calendar(&self) -> bool {
+        true
+    }
+
     fn startup_value(&self) -> String {
         "SlickClock".into()
     }
