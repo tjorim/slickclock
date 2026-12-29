@@ -233,7 +233,7 @@ fn open_programs() -> Vec<(String, Option<PathBuf>)> {
     }
     let mut list = Vec::new();
     unsafe { EnumWindows(Some(each), &mut list as *mut _ as isize); }
-    list.sort_by(|a: &(String, Option<PathBuf>), b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+    list.sort_by_key(|a: &(String, Option<PathBuf>)| a.0.to_lowercase());
     list.dedup_by(|a, b| a.1.is_some() && a.1 == b.1);
     list
 }
