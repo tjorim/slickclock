@@ -38,7 +38,7 @@ pub fn suggest(typed: &str, from: Sources, history: &History, words: &[Word], fi
     let exact = |s: &str| s.to_lowercase() == typed.to_lowercase();
     if words.iter().flat_map(Word::aliases).any(exact) || BUILTINS.iter().any(|b| exact(b.0)) { return None }
     let longer = |s: &&str| s.len() > typed.len() && starts_with_ci(s, typed);
-    let found = from.history.then(|| history.newest_first().find(longer)).flatten()
+    let found = from.history.then(|| history.succeeded_newest_first().find(longer)).flatten()
         .or_else(|| names(words).into_iter().find(longer).filter(|_| from.words))
         .or_else(|| BUILTINS.iter().map(|b| b.0).find(longer).filter(|_| from.commands))
         .map(str::to_owned)
@@ -106,6 +106,12 @@ mod tests {
         assert_eq!(s("=1"), None);
         assert_eq!(s("jotter"), None);
         assert_eq!(suggest(r"c:\w", Sources::ALL, &h, &[], |_| Some(r"C:\Windows".into())).as_deref(), Some(r"c:\windows"));
+    }
+    #[test]
+    fn failed_history_lines_are_not_suggested() {
+        let mut h = History::load("docs/zeta\n");
+        h.fail("docs/zeta");
+        assert_eq!(suggest("do", Sources::ALL, &h, &lib(), |_| None).as_deref(), Some("docs/api"));
     }
     #[test]
     fn complete_names_are_left_alone() {
