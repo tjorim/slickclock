@@ -1,0 +1,9 @@
+unit frmParameters
+
+class Tfrm_Parameters
+  FormKeyDown @ 0x0077e450
+  FormKeyPress @ 0x0077e6b0
+  FormCreate @ 0x0077e860
+  FormClose @ 0x0077e950
+  FormKeyUp @ 0x0077e6d0
+  FormShow @ 0x0077e930

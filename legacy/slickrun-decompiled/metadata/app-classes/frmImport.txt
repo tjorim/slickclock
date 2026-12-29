@@ -1,0 +1,8 @@
+unit frmImport
+
+class Tfrm_Import
+  btn_SelectAllClick @ 0x0076f8e0
+  btn_SelectNoneClick @ 0x0076f950
+  btn_GoClick @ 0x0076f9c0
+  FormClose @ 0x0076f9e0
+  FormShow @ 0x0076fa00

@@ -1,0 +1,287 @@
+; frmsetup::Tfrm_Setup::clb_SlugsDblClick @ 0x0077cae0
+
+C:\agent\repos\slickclock\tools\slickrun-original\extracted\sr.exe:     file format pei-x86-64
+
+
+Disassembly of section .text:
+
+000000000077cae0 <.text+0x37bae0>:
+  77cae0:	48 83 ec 28          	sub    $0x28,%rsp
+  77cae4:	48 8d 0d 1d 00 00 00 	lea    0x1d(%rip),%rcx        # 0x77cb08
+  77caeb:	83 ca ff             	or     $0xffffffff,%edx
+  77caee:	41 83 c8 ff          	or     $0xffffffff,%r8d
+  77caf2:	e8 c9 22 f2 ff       	call   0x69edc0
+  77caf7:	48 83 c4 28          	add    $0x28,%rsp
+  77cafb:	c3                   	ret
+  77cafc:	b0 04                	mov    $0x4,%al
+  77cafe:	02 00                	add    (%rax),%al
+  77cb00:	ff                   	(bad)
+  77cb01:	ff                   	(bad)
+  77cb02:	ff                   	(bad)
+  77cb03:	ff 25 00 00 00 54    	jmp    *0x54000000(%rip)        # 0x5477cb09
+  77cb09:	00 68 00             	add    %ch,0x0(%rax)
+  77cb0c:	69 00 73 00 20 00    	imul   $0x200073,(%rax),%eax
+  77cb12:	64 00 6f 00          	add    %ch,%fs:0x0(%rdi)
+  77cb16:	65 00 73 00          	add    %dh,%gs:0x0(%rbx)
+  77cb1a:	6e                   	outsb  (%rsi),(%dx)
+  77cb1b:	00 27                	add    %ah,(%rdi)
+  77cb1d:	00 74 00 20          	add    %dh,0x20(%rax,%rax,1)
+  77cb21:	00 64 00 6f          	add    %ah,0x6f(%rax,%rax,1)
+  77cb25:	00 20                	add    %ah,(%rax)
+  77cb27:	00 61 00             	add    %ah,0x0(%rcx)
+  77cb2a:	6e                   	outsb  (%rsi),(%dx)
+  77cb2b:	00 79 00             	add    %bh,0x0(%rcx)
+  77cb2e:	74 00                	je     0x77cb30
+  77cb30:	68 00 69 00 6e       	push   $0x6e006900
+  77cb35:	00 67 00             	add    %ah,0x0(%rdi)
+  77cb38:	20 00                	and    %al,(%rax)
+  77cb3a:	79 00                	jns    0x77cb3c
+  77cb3c:	65 00 74 00 2e       	add    %dh,%gs:0x2e(%rax,%rax,1)
+  77cb41:	00 20                	add    %ah,(%rax)
+  77cb43:	00 20                	add    %ah,(%rax)
+  77cb45:	00 53 00             	add    %dl,0x0(%rbx)
+  77cb48:	6f                   	outsl  (%rsi),(%dx)
+  77cb49:	00 72 00             	add    %dh,0x0(%rdx)
+  77cb4c:	72 00                	jb     0x77cb4e
+  77cb4e:	79 00                	jns    0x77cb50
+  77cb50:	21 00                	and    %eax,(%rax)
+  77cb52:	00 00                	add    %al,(%rax)
+  77cb54:	cc                   	int3
+  77cb55:	cc                   	int3
+  77cb56:	cc                   	int3
+  77cb57:	cc                   	int3
+  77cb58:	cc                   	int3
+  77cb59:	cc                   	int3
+  77cb5a:	cc                   	int3
+  77cb5b:	cc                   	int3
+  77cb5c:	cc                   	int3
+  77cb5d:	cc                   	int3
+  77cb5e:	cc                   	int3
+  77cb5f:	cc                   	int3
+  77cb60:	55                   	push   %rbp
+  77cb61:	48 83 ec 60          	sub    $0x60,%rsp
+  77cb65:	48 8b ec             	mov    %rsp,%rbp
+  77cb68:	48 89 4d 48          	mov    %rcx,0x48(%rbp)
+  77cb6c:	4c 89 45 50          	mov    %r8,0x50(%rbp)
+  77cb70:	48 c7 45 58 00 00 00 	movq   $0x0,0x58(%rbp)
+  77cb77:	00 
+  77cb78:	90                   	nop
+  77cb79:	48 8d 0d b8 00 00 00 	lea    0xb8(%rip),%rcx        # 0x77cc38
+  77cb80:	e8 cb 5f ca ff       	call   0x422b50
+  77cb85:	80 3d f5 f3 07 00 00 	cmpb   $0x0,0x7f3f5(%rip)        # 0x7fbf81
+  77cb8c:	74 79                	je     0x77cc07
+  77cb8e:	48 8b 45 48          	mov    0x48(%rbp),%rax
+  77cb92:	48 8b 88 d0 06 00 00 	mov    0x6d0(%rax),%rcx
+  77cb99:	48 8b 45 48          	mov    0x48(%rbp),%rax
+  77cb9d:	48 8b 90 d8 06 00 00 	mov    0x6d8(%rax),%rdx
+  77cba4:	e8 e7 a2 ed ff       	call   0x656e90
+  77cba9:	48 8d 4d 58          	lea    0x58(%rbp),%rcx
+  77cbad:	48 8d 15 54 9d ff ff 	lea    -0x62ac(%rip),%rdx        # 0x776908
+  77cbb4:	e8 e7 d3 c9 ff       	call   0x419fa0
+  77cbb9:	48 8b 45 58          	mov    0x58(%rbp),%rax
+  77cbbd:	48 89 c1             	mov    %rax,%rcx
+  77cbc0:	b2 03                	mov    $0x3,%dl
+  77cbc2:	4c 0f b7 05 a0 00 00 	movzwq 0xa0(%rip),%r8        # 0x77cc6a
+  77cbc9:	00 
+  77cbca:	4d 33 c9             	xor    %r9,%r9
+  77cbcd:	c7 44 24 20 ff ff ff 	movl   $0xffffffff,0x20(%rsp)
+  77cbd4:	ff 
+  77cbd5:	c7 44 24 28 ff ff ff 	movl   $0xffffffff,0x28(%rsp)
+  77cbdc:	ff 
+  77cbdd:	48 c7 44 24 30 00 00 	movq   $0x0,0x30(%rsp)
+  77cbe4:	00 00 
+  77cbe6:	e8 d5 1e f2 ff       	call   0x69eac0
+  77cbeb:	83 f8 06             	cmp    $0x6,%eax
+  77cbee:	0f 94 c0             	sete   %al
+  77cbf1:	48 8b 4d 50          	mov    0x50(%rbp),%rcx
+  77cbf5:	88 01                	mov    %al,(%rcx)
+  77cbf7:	48 8b 45 50          	mov    0x50(%rbp),%rax
+  77cbfb:	80 38 00             	cmpb   $0x0,(%rax)
+  77cbfe:	74 07                	je     0x77cc07
+  77cc00:	c6 05 7a f3 07 00 00 	movb   $0x0,0x7f37a(%rip)        # 0x7fbf81
+  77cc07:	90                   	nop
+  77cc08:	48 8d 4d 58          	lea    0x58(%rbp),%rcx
+  77cc0c:	e8 1f 43 c9 ff       	call   0x410f30
+  77cc11:	48 8d 65 60          	lea    0x60(%rbp),%rsp
+  77cc15:	5d                   	pop    %rbp
+  77cc16:	c3                   	ret
+  77cc17:	90                   	nop
+  77cc18:	48 8d 04 05 00 00 00 	lea    0x0(,%rax,1),%rax
+  77cc1f:	00 
+  77cc20:	55                   	push   %rbp
+  77cc21:	48 83 ec 20          	sub    $0x20,%rsp
+  77cc25:	48 8b ec             	mov    %rsp,%rbp
+  77cc28:	48 8d 4a 58          	lea    0x58(%rdx),%rcx
+  77cc2c:	e8 ff 42 c9 ff       	call   0x410f30
+  77cc31:	48 8d 65 20          	lea    0x20(%rbp),%rsp
+  77cc35:	5d                   	pop    %rbp
+  77cc36:	c3                   	ret
+  77cc37:	00 46 00             	add    %al,0x0(%rsi)
+  77cc3a:	72 00                	jb     0x77cc3c
+  77cc3c:	6d                   	insl   (%dx),(%rdi)
+  77cc3d:	00 53 00             	add    %dl,0x0(%rbx)
+  77cc40:	65 00 74 00 75       	add    %dh,%gs:0x75(%rax,%rax,1)
+  77cc45:	00 70 00             	add    %dh,0x0(%rax)
+  77cc48:	3a 00                	cmp    (%rax),%al
+  77cc4a:	3a 00                	cmp    (%rax),%al
+  77cc4c:	46 00 6f 00          	rex.RX add %r13b,0x0(%rdi)
+  77cc50:	72 00                	jb     0x77cc52
+  77cc52:	6d                   	insl   (%dx),(%rdi)
+  77cc53:	00 43 00             	add    %al,0x0(%rbx)
+  77cc56:	6c                   	insb   (%dx),(%rdi)
+  77cc57:	00 6f 00             	add    %ch,0x0(%rdi)
+  77cc5a:	73 00                	jae    0x77cc5c
+  77cc5c:	65 00 51 00          	add    %dl,%gs:0x0(%rcx)
+  77cc60:	75 00                	jne    0x77cc62
+  77cc62:	65 00 72 00          	add    %dh,%gs:0x0(%rdx)
+  77cc66:	79 00                	jns    0x77cc68
+  77cc68:	00 00                	add    %al,(%rax)
+  77cc6a:	03 00                	add    (%rax),%eax
+  77cc6c:	cc                   	int3
+  77cc6d:	cc                   	int3
+  77cc6e:	cc                   	int3
+  77cc6f:	cc                   	int3
+  77cc70:	55                   	push   %rbp
+  77cc71:	53                   	push   %rbx
+  77cc72:	48 83 ec 48          	sub    $0x48,%rsp
+  77cc76:	48 8b ec             	mov    %rsp,%rbp
+  77cc79:	48 89 4d 28          	mov    %rcx,0x28(%rbp)
+  77cc7d:	48 c7 45 30 00 00 00 	movq   $0x0,0x30(%rbp)
+  77cc84:	00 
+  77cc85:	48 c7 45 38 00 00 00 	movq   $0x0,0x38(%rbp)
+  77cc8c:	00 
+  77cc8d:	90                   	nop
+  77cc8e:	48 8b 0d a3 e1 fd ff 	mov    -0x21e5d(%rip),%rcx        # 0x75ae38
+  77cc95:	b2 01                	mov    $0x1,%dl
+  77cc97:	4c 8b 05 ba f2 07 00 	mov    0x7f2ba(%rip),%r8        # 0x7fbf58
+  77cc9e:	e8 3d cf fa ff       	call   0x729be0
+  77cca3:	48 89 c3             	mov    %rax,%rbx
+  77cca6:	48 8d 4d 38          	lea    0x38(%rbp),%rcx
+  77ccaa:	48 8d 15 87 9c ff ff 	lea    -0x6379(%rip),%rdx        # 0x776938
+  77ccb1:	e8 ea d2 c9 ff       	call   0x419fa0
+  77ccb6:	48 89 d9             	mov    %rbx,%rcx
+  77ccb9:	48 8b 55 38          	mov    0x38(%rbp),%rdx
+  77ccbd:	e8 fe b0 e5 ff       	call   0x5d7dc0
+  77ccc2:	48 8d 4d 30          	lea    0x30(%rbp),%rcx
+  77ccc6:	48 8d 15 7b 9c ff ff 	lea    -0x6385(%rip),%rdx        # 0x776948
+  77cccd:	e8 ce d2 c9 ff       	call   0x419fa0
+  77ccd2:	48 8b 8b f0 06 00 00 	mov    0x6f0(%rbx),%rcx
+  77ccd9:	48 8b 55 30          	mov    0x30(%rbp),%rdx
+  77ccdd:	e8 de b0 e5 ff       	call   0x5d7dc0
+  77cce2:	48 8b 8b e8 06 00 00 	mov    0x6e8(%rbx),%rcx
+  77cce9:	48 8b 05 a0 1b 07 00 	mov    0x71ba0(%rip),%rax        # 0x7ee890
+  77ccf0:	48 8b 00             	mov    (%rax),%rax
+  77ccf3:	48 8b 90 e0 00 00 00 	mov    0xe0(%rax),%rdx
+  77ccfa:	e8 c1 b0 e5 ff       	call   0x5d7dc0
+  77ccff:	48 89 d9             	mov    %rbx,%rcx
+  77cd02:	48 8b 03             	mov    (%rbx),%rax
+  77cd05:	ff 90 20 03 00 00    	call   *0x320(%rax)
+  77cd0b:	89 c1                	mov    %eax,%ecx
+  77cd0d:	e8 3e 43 ca ff       	call   0x421050
+  77cd12:	84 c0                	test   %al,%al
+  77cd14:	74 12                	je     0x77cd28
+  77cd16:	48 8b 8b e8 06 00 00 	mov    0x6e8(%rbx),%rcx
+  77cd1d:	48 8b 55 28          	mov    0x28(%rbp),%rdx
+  77cd21:	e8 2a b0 e5 ff       	call   0x5d7d50
+  77cd26:	eb 1a                	jmp    0x77cd42
+  77cd28:	48 8b 4d 28          	mov    0x28(%rbp),%rcx
+  77cd2c:	48 8b 05 5d 1b 07 00 	mov    0x71b5d(%rip),%rax        # 0x7ee890
+  77cd33:	48 8b 00             	mov    (%rax),%rax
+  77cd36:	48 8b 90 e0 00 00 00 	mov    0xe0(%rax),%rdx
+  77cd3d:	e8 5e 48 c9 ff       	call   0x4115a0
+  77cd42:	48 89 d9             	mov    %rbx,%rcx
+  77cd45:	e8 16 76 fb ff       	call   0x734360
+  77cd4a:	90                   	nop
+  77cd4b:	48 8d 4d 30          	lea    0x30(%rbp),%rcx
+  77cd4f:	ba 02 00 00 00       	mov    $0x2,%edx
+  77cd54:	e8 b7 42 c9 ff       	call   0x411010
+  77cd59:	48 8b 45 28          	mov    0x28(%rbp),%rax
+  77cd5d:	48 8d 65 48          	lea    0x48(%rbp),%rsp
+  77cd61:	5b                   	pop    %rbx
+  77cd62:	5d                   	pop    %rbp
+  77cd63:	c3                   	ret
+  77cd64:	48 8d 40 00          	lea    0x0(%rax),%rax
+  77cd68:	48 8d 04 05 00 00 00 	lea    0x0(,%rax,1),%rax
+  77cd6f:	00 
+  77cd70:	55                   	push   %rbp
+  77cd71:	48 83 ec 20          	sub    $0x20,%rsp
+  77cd75:	48 8b ec             	mov    %rsp,%rbp
+  77cd78:	48 8d 4a 30          	lea    0x30(%rdx),%rcx
+  77cd7c:	ba 02 00 00 00       	mov    $0x2,%edx
+  77cd81:	e8 8a 42 c9 ff       	call   0x411010
+  77cd86:	48 8d 65 20          	lea    0x20(%rbp),%rsp
+  77cd8a:	5d                   	pop    %rbp
+  77cd8b:	c3                   	ret
+  77cd8c:	cc                   	int3
+  77cd8d:	cc                   	int3
+  77cd8e:	cc                   	int3
+  77cd8f:	cc                   	int3
+  77cd90:	55                   	push   %rbp
+  77cd91:	53                   	push   %rbx
+  77cd92:	48 83 ec 48          	sub    $0x48,%rsp
+  77cd96:	48 8b ec             	mov    %rsp,%rbp
+  77cd99:	48 89 4d 28          	mov    %rcx,0x28(%rbp)
+  77cd9d:	48 c7 45 30 00 00 00 	movq   $0x0,0x30(%rbp)
+  77cda4:	00 
+  77cda5:	48 c7 45 38 00 00 00 	movq   $0x0,0x38(%rbp)
+  77cdac:	00 
+  77cdad:	90                   	nop
+  77cdae:	48 8b 0d 83 e0 fd ff 	mov    -0x21f7d(%rip),%rcx        # 0x75ae38
+  77cdb5:	b2 01                	mov    $0x1,%dl
+  77cdb7:	4c 8b 05 9a f1 07 00 	mov    0x7f19a(%rip),%r8        # 0x7fbf58
+  77cdbe:	e8 1d ce fa ff       	call   0x729be0
+  77cdc3:	48 89 c3             	mov    %rax,%rbx
+  77cdc6:	48 8d 4d 38          	lea    0x38(%rbp),%rcx
+  77cdca:	48 8d 15 47 9b ff ff 	lea    -0x64b9(%rip),%rdx        # 0x776918
+  77cdd1:	e8 ca d1 c9 ff       	call   0x419fa0
+  77cdd6:	48 89 d9             	mov    %rbx,%rcx
+  77cdd9:	48 8b 55 38          	mov    0x38(%rbp),%rdx
+  77cddd:	e8 de af e5 ff       	call   0x5d7dc0
+  77cde2:	48 8d 4d 30          	lea    0x30(%rbp),%rcx
+  77cde6:	48 8d 15 3b 9b ff ff 	lea    -0x64c5(%rip),%rdx        # 0x776928
+  77cded:	e8 ae d1 c9 ff       	call   0x419fa0
+  77cdf2:	48 8b 8b f0 06 00 00 	mov    0x6f0(%rbx),%rcx
+  77cdf9:	48 8b 55 30          	mov    0x30(%rbp),%rdx
+  77cdfd:	e8 be af e5 ff       	call   0x5d7dc0
+  77ce02:	48 8b 8b e8 06 00 00 	mov    0x6e8(%rbx),%rcx
+  77ce09:	48 8b 05 80 1a 07 00 	mov    0x71a80(%rip),%rax        # 0x7ee890
+  77ce10:	48 8b 00             	mov    (%rax),%rax
+  77ce13:	48 8b 90 d8 00 00 00 	mov    0xd8(%rax),%rdx
+  77ce1a:	e8 a1 af e5 ff       	call   0x5d7dc0
+  77ce1f:	48 89 d9             	mov    %rbx,%rcx
+  77ce22:	48 8b 03             	mov    (%rbx),%rax
+  77ce25:	ff 90 20 03 00 00    	call   *0x320(%rax)
+  77ce2b:	89 c1                	mov    %eax,%ecx
+  77ce2d:	e8 1e 42 ca ff       	call   0x421050
+  77ce32:	84 c0                	test   %al,%al
+  77ce34:	74 12                	je     0x77ce48
+  77ce36:	48 8b 8b e8 06 00 00 	mov    0x6e8(%rbx),%rcx
+  77ce3d:	48 8b 55 28          	mov    0x28(%rbp),%rdx
+  77ce41:	e8 0a af e5 ff       	call   0x5d7d50
+  77ce46:	eb 1a                	jmp    0x77ce62
+  77ce48:	48 8b 4d 28          	mov    0x28(%rbp),%rcx
+  77ce4c:	48 8b 05 3d 1a 07 00 	mov    0x71a3d(%rip),%rax        # 0x7ee890
+  77ce53:	48 8b 00             	mov    (%rax),%rax
+  77ce56:	48 8b 90 d8 00 00 00 	mov    0xd8(%rax),%rdx
+  77ce5d:	e8 3e 47 c9 ff       	call   0x4115a0
+  77ce62:	48 89 d9             	mov    %rbx,%rcx
+  77ce65:	e8 f6 74 fb ff       	call   0x734360
+  77ce6a:	90                   	nop
+  77ce6b:	48 8d 4d 30          	lea    0x30(%rbp),%rcx
+  77ce6f:	ba 02 00 00 00       	mov    $0x2,%edx
+  77ce74:	e8 97 41 c9 ff       	call   0x411010
+  77ce79:	48 8b 45 28          	mov    0x28(%rbp),%rax
+  77ce7d:	48 8d 65 48          	lea    0x48(%rbp),%rsp
+  77ce81:	5b                   	pop    %rbx
+  77ce82:	5d                   	pop    %rbp
+  77ce83:	c3                   	ret
+  77ce84:	48 8d 40 00          	lea    0x0(%rax),%rax
+  77ce88:	48 8d 04 05 00 00 00 	lea    0x0(,%rax,1),%rax
+  77ce8f:	00 
+  77ce90:	55                   	push   %rbp
+  77ce91:	48 83 ec 20          	sub    $0x20,%rsp
+  77ce95:	48 8b ec             	mov    %rsp,%rbp
+  77ce98:	48 8d 4a 30          	lea    0x30(%rdx),%rcx
+  77ce9c:	ba                   	.byte 0xba
+  77ce9d:	02 00                	add    (%rax),%al
+	...

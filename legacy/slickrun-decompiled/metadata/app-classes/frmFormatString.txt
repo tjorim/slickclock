@@ -1,0 +1,5 @@
+unit frmFormatString
+
+class TfrmFormat
+  FormShow @ 0x0075b4a0
+  sb_LearnMoreClick @ 0x0075b550

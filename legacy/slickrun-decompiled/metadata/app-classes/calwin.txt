@@ -1,0 +1,10 @@
+unit calwin
+
+class TfrmCal
+  FormKeyDown @ 0x00763600
+  FormCreate @ 0x00763960
+  oCalClick @ 0x00763d70
+  oCalKeyDown @ 0x00763d80
+  miShowWeekNumbersClick @ 0x007638d0
+  mnuContextPopup @ 0x00763930
+  FormShow @ 0x007638a0

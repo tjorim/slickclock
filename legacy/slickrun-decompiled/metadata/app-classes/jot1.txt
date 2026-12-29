@@ -1,0 +1,14 @@
+unit jot1
+
+class TFrm_Jot
+  FormShow @ 0x007717d0
+  FormClose @ 0x00771a20
+  FormCreate @ 0x00771ad0
+  FormDestroy @ 0x00771d80
+  e_FindTextKeyPress @ 0x00772100
+  sb_UndoClick @ 0x00772150
+  FormKeyDown @ 0x007723c0
+  FormKeyPress @ 0x007727f0
+  e_FindTextChange @ 0x00772910
+  e_FindTextKeyDown @ 0x007729c0
+  FormKeyUp @ 0x007728c0
