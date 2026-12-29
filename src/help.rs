@@ -177,6 +177,7 @@ pub const TOPICS: [Topic; 18] = [
         "Import and export",
         &[
             ("", "The Words page can import SlickRun word packs (.qrs) and libraries (.srl), and export your own words."),
+            ("", "While something is typed in Find a word, Export writes only the words that are listed. export in the bar still writes every word."),
             ("", "A word that SlickRun ran as administrator keeps that, until you turn Run as administrator off."),
             ("", "If a pack has names you already use, SlickClock asks once whether to keep yours, use the imported ones, or keep both."),
             ("", "words-backup.qrs has your words from before the last import. To get them back, import that file."),

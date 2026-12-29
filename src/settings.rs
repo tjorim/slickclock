@@ -105,6 +105,8 @@ pub enum Ask {
     ClearHistory,
     /// Have the bar ask where to keep the notes, or without asking put them in the usual place again.
     MoveNotes { usual: bool },
+    /// Export the words that Find a word is listing.
+    ExportListed,
     /// Remember that the welcome guide is done.
     Welcomed,
 }
@@ -184,6 +186,13 @@ pub fn help() -> Place {
         (s.topic, s.topic_open) = (0, false);
         s.find_help.clear();
         Place { page: HELP_PAGE, field: FIND_HELP }
+    })
+}
+
+/// The words that Find a word is listing, for Export these N words.
+pub fn listed_words() -> Vec<Word> {
+    with(|s| {
+        matching(&s.words, &s.marks, &s.find).into_iter().take(MOST).map(|i| s.words[i].clone()).collect()
     })
 }
 
@@ -461,6 +470,11 @@ impl State {
                 same => format!("{all} words, {same} share a name"),
             },
         };
+        let export = if self.find.trim().is_empty() {
+            "Export\u{2026}".to_owned()
+        } else {
+            format!("Export these {} words", n.min(MOST))
+        };
         let entry = |at: usize| {
             let w = &self.words[at];
             // Notes say what a web address with codes in it is for.
@@ -477,7 +491,7 @@ impl State {
             buttons: vec![
                 set(NEW, "New word", "", Some('n')),
                 Setting { enabled: bar, ..set(IMPORT, "Import\u{2026}", "", Some('i')) },
-                Setting { enabled: bar, ..set(EXPORT, "Export\u{2026}", "", Some('e')) },
+                Setting { enabled: bar && (self.find.trim().is_empty() || n > 0), ..set(EXPORT, &export, "", Some('e')) },
             ],
             note,
             entries: found.into_iter().take(MOST).filter_map(entry).collect(),
@@ -814,7 +828,8 @@ impl State {
                     NOTES_FILE => Ask::MoveNotes { usual: false },
                     USUAL_FILE => Ask::MoveNotes { usual: true },
                     IMPORT => Ask::Line("import".into()),
-                    EXPORT => Ask::Line("export".into()),
+                    EXPORT if self.find.trim().is_empty() => Ask::Line("export".into()),
+                    EXPORT => Ask::ExportListed,
                     _ => return None,
                 });
             }
@@ -1317,6 +1332,9 @@ mod tests {
         assert_eq!((s.list().entries.len(), s.list().note.as_str()), (MOST, "The first 1000 of 1100 words"));
         assert_eq!(s.changed(Change::Text { id: FIND, text: "W109".into() }), None);
         assert_eq!((s.list().entries.len(), s.list().note.as_str()), (10, "10 of 1100 words"));
+        assert_eq!(s.list().buttons.iter().find(|b| b.id == EXPORT).unwrap().title, "Export these 10 words");
+        assert_eq!(s.changed(Change::Press { id: EXPORT }), Some(Ask::ExportListed));
+        assert_eq!(matching(&s.words, &s.marks, &s.find).len(), 10);
         // What is chosen is what is shown, and stays when the list no longer has it.
         s.changed(Change::Press { id: s.list().entries[3].id });
         assert_eq!(field(&s, NAME).0, "w1093");

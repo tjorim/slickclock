@@ -819,9 +819,16 @@ fn move_notes_now(owner: HWND, usual: bool) {
     reload();
     flash(&if usual { "Your notes are in the usual place again".to_owned() } else { format!("Your notes are now in {}", to.display()) });
 }
-fn export(owner: HWND) {
+fn export(owner: HWND) { export_words(owner, &words()) }
+/// Write these words to a pack that someone picks. `export` in the bar still writes every word.
+pub fn export_words(owner: HWND, list: &[Word]) {
     let Some(p) = pick_file(owner, PACKS, None, Some("words.qrs")) else { return };
-    match write(&p, &words::serialize(&words())) { Ok(()) => flash("Words exported"), Err(e) => complain(owner, &format!("Could not write that file.\n{e}")) }
+    match write(&p, &words::serialize(list)) {
+        Ok(()) => {
+            if !BAR.get().is_null() { flash("Words exported") }
+        }
+        Err(e) => complain(owner, &format!("Could not write that file.\n{e}")),
+    }
 }
 
 // ---- windows ----

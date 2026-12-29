@@ -508,6 +508,7 @@ fn asked(ask: Ask) {
                 publish(false);
             }
         }
+        Ask::ExportListed => bar::export_words(settings_window(), &settings::listed_words()),
     }
 }
 
