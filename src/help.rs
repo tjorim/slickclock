@@ -97,7 +97,7 @@ pub const TOPICS: [Topic; 18] = [
             ("export", "Save your words to a word pack."),
             ("corner", "Move the bar to the nearest corner."),
             ("savepos", "Make a word that moves the bar to where it is now."),
-            ("hide", "Hide the bar until you press its hotkey."),
+            ("hide", "Hide the bar until you press its hotkey. hide auto keeps it hidden between commands, hide off shows the time and CPU again."),
             ("quit", "Close SlickClock."),
         ],
     ),

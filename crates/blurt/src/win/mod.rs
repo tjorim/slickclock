@@ -609,6 +609,7 @@ fn perform(action: Action, from: Option<String>) {
         }
         Action::Builtin(b) => { builtin(b); Ok(()) }
         Action::Add(name) => { leave(Open::NewWord(Word { name, ..Default::default() })); Ok(()) }
+        Action::AutoHide(on) => set_option("auto_hide", if on { "1" } else { "0" }).map_err(|e| format!("Could not save that choice: {e}")),
         Action::Open { target, params, dir, show, admin, typed, word } => match (exec::open(&target, &params, &dir, show, admin), typed) {
             (Err(_), Some(line)) => {
                 // The whole line may be a path with spaces in it.

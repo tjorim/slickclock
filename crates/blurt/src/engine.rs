@@ -20,6 +20,8 @@ pub enum Action {
     Builtin(Builtin),
     /// A new word, with this name if one was typed after `add`.
     Add(String),
+    /// Turn auto-hide on (`hide auto`) or off (`hide off`).
+    AutoHide(bool),
     /// If `typed` is set, the line matched no word: when opening fails, try `Engine::fallback` with it.
     /// `word` is the word that asked for this, if one did.
     Open { target: String, params: String, dir: String, show: Show, admin: bool, typed: Option<String>, word: Option<Box<Word>> },
@@ -77,6 +79,13 @@ impl Engine<'_> {
         let (name, args) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
         if name.eq_ignore_ascii_case("add") {
             return now(Action::Add(args.trim().to_owned()));
+        }
+        if name.eq_ignore_ascii_case("hide") {
+            match args.trim().to_lowercase().as_str() {
+                "auto" => return now(Action::AutoHide(true)),
+                "off" => return now(Action::AutoHide(false)),
+                _ => {}
+            }
         }
         if let Some(steps) = self.named_at(name, args.trim(), admin, depth) { return steps }
 
@@ -344,6 +353,9 @@ mod tests {
         assert_eq!(act("", "add"), Action::Builtin(Builtin::Add));
         assert_eq!(act("", "ADD np"), Action::Add("np".into()));
         assert_eq!(act("", "add  np extra"), Action::Add("np extra".into()));
+        assert_eq!(act("", "hide"), Action::Builtin(Builtin::Hide));
+        assert_eq!(act("", "HIDE auto"), Action::AutoHide(true));
+        assert_eq!(act("", "hide off"), Action::AutoHide(false));
         assert_eq!(act("[c]\nFilename=@Copy@\nParams=$I$", "c hi  there"), Action::Copy("hi  there".into()));
         assert_eq!(act("[c]\nFilename=@copy@\nParams=file:%temp%\\a.txt", "c"), Action::CopyFile(r"C:\T\a.txt".into()));
         assert_eq!(act("[p]\nFilename=@setpos@\nParams=-5, 10,300", "p"), Action::SetPos(-5, 10, Some(300)));
