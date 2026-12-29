@@ -1,9 +1,339 @@
 unit frmParameters
 
 class Tfrm_Parameters
-  FormKeyDown @ 0x0077e450
-  FormKeyPress @ 0x0077e6b0
-  FormCreate @ 0x0077e860
-  FormClose @ 0x0077e950
-  FormKeyUp @ 0x0077e6d0
-  FormShow @ 0x0077e930
+  published FormKeyDown @ 0x0077e450
+  published FormKeyPress @ 0x0077e6b0
+  published FormCreate @ 0x0077e860
+  published FormClose @ 0x0077e950
+  published FormKeyUp @ 0x0077e6d0
+  published FormShow @ 0x0077e930
+  virtual Virtual_0 @ 0x5e7bb0
+  virtual Virtual_1 @ 0x72b200
+  virtual Virtual_2 @ 0x4fedf0
+  virtual Virtual_3 @ 0x5e7820
+  virtual Virtual_4 @ 0x72a660
+  virtual Virtual_5 @ 0x72a760
+  virtual Virtual_6 @ 0x72b1a0
+  virtual Virtual_7 @ 0x51e1c0
+  virtual Virtual_8 @ 0x51e1d0
+  virtual Virtual_9 @ 0x51dea0
+  virtual Virtual_10 @ 0x5d7900
+  virtual Virtual_11 @ 0x51e330
+  virtual Virtual_12 @ 0x72be90
+  virtual Virtual_13 @ 0x51ccd0
+  virtual Virtual_14 @ 0x7350c0
+  virtual Virtual_15 @ 0x729be0
+  virtual Virtual_16 @ 0x51e140
+  virtual Virtual_17 @ 0x72a910
+  virtual Virtual_18 @ 0x5d73f0
+  virtual Virtual_19 @ 0x5d73a0
+  virtual Virtual_20 @ 0x5e6210
+  virtual Virtual_21 @ 0x5e6da0
+  virtual Virtual_22 @ 0x5e7c00
+  virtual Virtual_23 @ 0x5e7670
+  virtual Virtual_24 @ 0x5db850
+  virtual Virtual_25 @ 0x728e30
+  virtual Virtual_26 @ 0x728eb0
+  virtual Virtual_27 @ 0x5d5fc0
+  virtual Virtual_28 @ 0x5e6490
+  virtual Virtual_29 @ 0x72b850
+  virtual Virtual_30 @ 0x5e5e00
+  virtual Virtual_31 @ 0x5d5e90
+  virtual Virtual_32 @ 0x72b9f0
+  virtual Virtual_33 @ 0x5dc010
+  virtual Virtual_34 @ 0x734c10
+  virtual Virtual_35 @ 0x5d71b0
+  virtual Virtual_36 @ 0x5d78c0
+  virtual Virtual_37 @ 0x5d6280
+  virtual Virtual_38 @ 0x5d7c20
+  virtual Virtual_39 @ 0x72bd40
+  virtual Virtual_40 @ 0x72bb00
+  virtual Virtual_41 @ 0x5d7e40
+  virtual Virtual_42 @ 0x5dc570
+  virtual Virtual_43 @ 0x5dc5c0
+  virtual Virtual_44 @ 0x72bef0
+  virtual Virtual_45 @ 0x734b70
+  virtual Virtual_46 @ 0x5d5e80
+  virtual Virtual_47 @ 0x5e9b10
+  virtual Virtual_48 @ 0x5dc8b0
+  virtual Virtual_49 @ 0x5dc9b0
+  virtual Virtual_50 @ 0x72a920
+  virtual Virtual_51 @ 0x5dc0e0
+  virtual Virtual_52 @ 0x5e5e80
+  virtual Virtual_53 @ 0x5e6050
+  virtual Virtual_54 @ 0x5e5260
+  virtual Virtual_55 @ 0x5e6020
+  virtual Virtual_56 @ 0x5dc810
+  virtual Virtual_57 @ 0x5dc840
+  virtual Virtual_58 @ 0x7305a0
+  virtual Virtual_59 @ 0x72cd80
+  virtual Virtual_60 @ 0x5dfd60
+  virtual Virtual_61 @ 0x72edd0
+  virtual Virtual_62 @ 0x72f940
+  virtual Virtual_63 @ 0x72f630
+  virtual Virtual_64 @ 0x5dfe70
+  virtual Virtual_65 @ 0x5dfeb0
+  virtual Virtual_66 @ 0x72fb70
+  virtual Virtual_67 @ 0x72fd60
+  virtual Virtual_68 @ 0x5dfbd0
+  virtual Virtual_69 @ 0x5e96c0
+  virtual Virtual_70 @ 0x72b360
+  virtual Virtual_71 @ 0x5e62b0
+  virtual Virtual_72 @ 0x730b20
+  virtual Virtual_73 @ 0x5e34b0
+  virtual Virtual_74 @ 0x5e54f0
+  virtual Virtual_75 @ 0x5e6630
+  virtual Virtual_76 @ 0x72e360
+  virtual Virtual_77 @ 0x5e3330
+  virtual Virtual_78 @ 0x5e95e0
+  virtual Virtual_79 @ 0x5e0620
+  virtual Virtual_80 @ 0x5e5c20
+  virtual Virtual_81 @ 0x5e99b0
+  virtual Virtual_82 @ 0x5e9970
+  virtual Virtual_83 @ 0x734250
+  virtual Virtual_84 @ 0x728c70
+  virtual Virtual_85 @ 0x729160
+  virtual Virtual_86 @ 0x731c20
+  virtual Virtual_87 @ 0x72cad0
+  virtual Virtual_88 @ 0x72a560
+  virtual Virtual_89 @ 0x72a5f0
+  virtual Virtual_90 @ 0x72b7c0
+  virtual Virtual_91 @ 0x72b7f0
+  virtual Virtual_92 @ 0x72b820
+  virtual Virtual_93 @ 0x734ac0
+  virtual Virtual_94 @ 0x732920
+  virtual Virtual_95 @ 0x732960
+  virtual Virtual_96 @ 0x72a190
+  virtual Virtual_97 @ 0x72ae60
+  virtual Virtual_98 @ 0x733b60
+  virtual Virtual_99 @ 0x7300f0
+  virtual Virtual_100 @ 0x734390
+  virtual Virtual_101 @ 0x72bd30
+  +0x0008      8B  FOwner : TComponent
+  +0x0010      8B  FName : TComponentName
+  +0x0018      8B  FTag : NativeInt
+  +0x0020      8B  FComponents : TList<System.Classes.TComponent>
+  +0x0028      8B  FFreeNotifies : TList<System.Classes.TComponent>
+  +0x0030      8B  FDesignInfo : Integer
+  +0x0034      8B  FComponentState : TComponentState
+  +0x0038      8B  FVCLComObject : Pointer
+  +0x0040      8B  FObservers : TObservers
+  +0x0048      8B  FOnGetDeltaStreams : TGetDeltaStreamsEvent
+  +0x0058      8B  FComponentStyle : TComponentStyle
+  +0x0060      8B  FSortedComponents : TList<System.Classes.TComponent>
+  +0x0078      8B  FParent : TWinControl
+  +0x0080      8B  FWindowProc : TWndMethod
+  +0x0090      8B  FLeft : Integer
+  +0x0094      8B  FTop : Integer
+  +0x0098      8B  FWidth : Integer
+  +0x009c      8B  FHeight : Integer
+  +0x00a0      8B  FControlStyle : TControlStyle
+  +0x00a4      8B  FControlState : TControlState
+  +0x00a8      8B  FDesktopFont : Boolean
+  +0x00a9      8B  FVisible : Boolean
+  +0x00aa      8B  FEnabled : Boolean
+  +0x00ab      8B  FParentFont : Boolean
+  +0x00ac      8B  FParentColor : Boolean
+  +0x00ad      8B  FAlign : TAlign
+  +0x00ae      8B  FAutoSize : Boolean
+  +0x00af      8B  FDragMode : TDragMode
+  +0x00b0      8B  FIsControl : Boolean
+  +0x00b1      8B  FBiDiMode : TBiDiMode
+  +0x00b2      8B  FParentBiDiMode : Boolean
+  +0x00b3      8B  FAnchors : TAnchors
+  +0x00b8      8B  FFont : TFont
+  +0x00c0      8B  FActionLink : TControlActionLink
+  +0x00c8      8B  FColor : TColor
+  +0x00d0      8B  FConstraints : TSizeConstraints
+  +0x00d8      8B  FMargins : TMargins
+  +0x00e0      8B  FCursor : TCursor
+  +0x00e2      8B  FDragCursor : TCursor
+  +0x00e8      8B  FPopupMenu : TPopupMenu
+  +0x00f0      8B  FHint : string
+  +0x00f8      8B  FFontHeight : Integer
+  +0x00fc      8B  FScalingFlags : TScalingFlags
+  +0x00fd      8B  FShowHint : Boolean
+  +0x00fe      8B  FParentShowHint : Boolean
+  +0x00ff      8B  FDragKind : TDragKind
+  +0x0100      8B  FDockOrientation : TDockOrientation
+  +0x0108      8B  FHostDockSite : TWinControl
+  +0x0110      8B  FWheelAccumulator : Integer
+  +0x0114      8B  FUndockWidth : Integer
+  +0x0118      8B  FUndockHeight : Integer
+  +0x011c      8B  FLRDockWidth : Integer
+  +0x0120      8B  FTBDockHeight : Integer
+  +0x0128      8B  FFloatingDockSiteClass : TWinControlClass
+  +0x0130      8B  FTouchManager : TTouchManager
+  +0x0138      8B  FOnCanResize : TCanResizeEvent
+  +0x0148      8B  FOnConstrainedResize : TConstrainedResizeEvent
+  +0x0158      8B  FOnMouseDown : TMouseEvent
+  +0x0168      8B  FOnMouseMove : TMouseMoveEvent
+  +0x0178      8B  FOnMouseUp : TMouseEvent
+  +0x0188      8B  FOnDragDrop : TDragDropEvent
+  +0x0198      8B  FOnDragOver : TDragOverEvent
+  +0x01a8      8B  FOnResize : TNotifyEvent
+  +0x01b8      8B  FOnStartDock : TStartDockEvent
+  +0x01c8      8B  FOnEndDock : TEndDragEvent
+  +0x01d8      8B  FOnStartDrag : TStartDragEvent
+  +0x01e8      8B  FOnEndDrag : TEndDragEvent
+  +0x01f8      8B  FOnClick : TNotifyEvent
+  +0x0208      8B  FOnDblClick : TNotifyEvent
+  +0x0218      8B  FOnContextPopup : TContextPopupEvent
+  +0x0228      8B  FOnMouseActivate : TMouseActivateEvent
+  +0x0238      8B  FOnMouseLeave : TNotifyEvent
+  +0x0248      8B  FOnMouseEnter : TNotifyEvent
+  +0x0258      8B  FOnMouseWheel : TMouseWheelEvent
+  +0x0268      8B  FOnMouseWheelDown : TMouseWheelUpDownEvent
+  +0x0278      8B  FOnMouseWheelUp : TMouseWheelUpDownEvent
+  +0x0288      8B  FOnGesture : TGestureEvent
+  +0x0298      8B  FHelpType : THelpType
+  +0x02a0      8B  FHelpKeyword : string
+  +0x02a8      8B  FHelpContext : THelpContext
+  +0x02b0      8B  FCustomHint : TCustomHint
+  +0x02b8      8B  FParentCustomHint : Boolean
+  +0x02c0      8B  FText : PWideChar
+  +0x02c8      8B  FStyleElements : TStyleElements
+  +0x02d0      8B  FStyleName : string
+  +0x02d8      8B  FCurrentPPI : Integer
+  +0x02dc      8B  FIScaling : Boolean
+  +0x02dd      8B  FAnchorMove : Boolean
+  +0x02e0      8B  FAnchorRules : TPoint
+  +0x02e8      8B  FAnchorOrigin : TPoint
+  +0x02f0      8B  FOriginalParentCalcType : TOriginalParentCalcType
+  +0x02f4      8B  FOriginalParentSize : TPoint
+  +0x02fc      8B  FExplicitLeft : Integer
+  +0x0300      8B  FExplicitTop : Integer
+  +0x0304      8B  FExplicitWidth : Integer
+  +0x0308      8B  FExplicitHeight : Integer
+  +0x0310      8B  FReserved : Pointer
+  +0x0318      8B  FScaleFactor : Single
+  +0x0320      8B  FAlignControlList : TList
+  +0x0328      8B  FAlignLevel : Word
+  +0x032a      8B  FBevelEdges : TBevelEdges
+  +0x032b      8B  FBevelInner : TBevelCut
+  +0x032c      8B  FBevelOuter : TBevelCut
+  +0x032d      8B  FBevelKind : TBevelKind
+  +0x0330      8B  FBevelWidth : TBevelWidth
+  +0x0334      8B  FBorderWidth : TBorderWidth
+  +0x0338      8B  FPadding : TPadding
+  +0x0340      8B  FBrush : TBrush
+  +0x0348      8B  FDockClients : TList
+  +0x0350      8B  FDockManager : IDockManager
+  +0x0358      8B  FImeMode : TImeMode
+  +0x0360      8B  FImeName : TImeName
+  +0x0368      8B  FParentWindow : HWND
+  +0x0370      8B  FTabList : TList
+  +0x0378      8B  FTipMode : TTipMode
+  +0x0380      8B  FControls : TList
+  +0x0388      8B  FWinControls : TList
+  +0x0390      8B  FTabOrder : Integer
+  +0x0394      8B  FTabStop : Boolean
+  +0x0398      8B  FTIPIntf : IInterface
+  +0x03a0      8B  FCtl3D : Boolean
+  +0x03a1      8B  FShowing : Boolean
+  +0x03a2      8B  FUseDockManager : Boolean
+  +0x03a3      8B  FDockSite : Boolean
+  +0x03a4      8B  FParentCtl3D : Boolean
+  +0x03a5      8B  FParentDoubleBuffered : Boolean
+  +0x03a6      8B  FPerformingShowingChanged : Boolean
+  +0x03a8      8B  FOnDockDrop : TDockDropEvent
+  +0x03b8      8B  FOnDockOver : TDockOverEvent
+  +0x03c8      8B  FOnEnter : TNotifyEvent
+  +0x03d8      8B  FOnExit : TNotifyEvent
+  +0x03e8      8B  FOnGetSiteInfo : TGetSiteInfoEvent
+  +0x03f8      8B  FOnKeyDown : TKeyEvent
+  +0x0408      8B  FOnKeyPress : TKeyPressEvent
+  +0x0418      8B  FOnKeyUp : TKeyEvent
+  +0x0428      8B  FOnUnDock : TUnDockEvent
+  +0x0438      8B  FOnAlignInsertBefore : TAlignInsertBeforeEvent
+  +0x0448      8B  FOnAlignPosition : TAlignPositionEvent
+  +0x0458      8B  FMouseInClient : Boolean
+  +0x0460      8B  FMouseControl : TControl
+  +0x0468      8B  FTouchControl : TControl
+  +0x0470      8B  FDefWndProc : Pointer
+  +0x0478      8B  FHandle : HWND
+  +0x0480      8B  FObjectInstance : Pointer
+  +0x0488      8B  FDrawLockCount : Cardinal
+  +0x048c      8B  FPixelsPerInch : Integer
+  +0x0490      8B  FDoubleBuffered : Boolean
+  +0x0491      8B  FDoubleBufferedSaved : Boolean
+  +0x0492      8B  FInImeComposition : Boolean
+  +0x0494      8B  FDesignSize : TPoint
+  +0x04a0      8B  FAsyncList : TList
+  +0x04a8      8B  FAutoRangeCount : Integer
+  +0x04ac      8B  FAutoScroll : Boolean
+  +0x04b0      8B  FHorzScrollBar : TControlScrollBar
+  +0x04b8      8B  FPanPoint : TPoint
+  +0x04c0      8B  FUpdatingScrollBars : Boolean
+  +0x04c8      8B  FVertScrollBar : TControlScrollBar
+  +0x04d0      8B  FTaskbarHandler : TTaskbarHandler
+  +0x04d8      8B  FActiveControl : TWinControl
+  +0x04e0      8B  FFocusedControl : TWinControl
+  +0x04e8      8B  FBorderIcons : TBorderIcons
+  +0x04e9      8B  FBorderStyle : TFormBorderStyle
+  +0x04ea      8B  FWindowState : TWindowState
+  +0x04eb      8B  FShowAction : TShowAction
+  +0x04ec      8B  FKeyPreview : Boolean
+  +0x04ed      8B  FActive : Boolean
+  +0x04ee      8B  FFormStyle : TFormStyle
+  +0x04ef      8B  FPosition : TPosition
+  +0x04f0      8B  FDefaultMonitor : TDefaultMonitor
+  +0x04f1      8B  FTileMode : TTileMode
+  +0x04f2      8B  FDropTarget : Boolean
+  +0x04f3      8B  FPrintScale : TPrintScale
+  +0x04f8      8B  FCanvas : TControlCanvas
+  +0x0500      8B  FHelpFile : string
+  +0x0508      8B  FIcon : TIcon
+  +0x0510      8B  FInCMParentBiDiModeChanged : Boolean
+  +0x0518      8B  FMenu : TMainMenu
+  +0x0520      8B  FModalResult : TModalResult
+  +0x0528      8B  FDesigner : IDesignerHook
+  +0x0530      8B  FWindowMenu : TMenuItem
+  +0x0538      8B  FFontHeightFor96DPI : Integer
+  +0x053c      8B  FScaled : Boolean
+  +0x0540      8B  FObjectMenuItem : TMenuItem
+  +0x0548      8B  FOleForm : IOleForm
+  +0x0550      8B  FTextHeight : Integer
+  +0x0558      8B  FDefClientProc : Pointer
+  +0x0560      8B  FActiveOleControl : TWinControl
+  +0x0568      8B  FSavedBorderStyle : TFormBorderStyle
+  +0x0570      8B  FOnActivate : TNotifyEvent
+  +0x0580      8B  FOnAfterMonitorDpiChanged : TMonitorDpiChangedEvent
+  +0x0590      8B  FOnBeforeMonitorDpiChanged : TMonitorDpiChangedEvent
+  +0x05a0      8B  FOnClose : TCloseEvent
+  +0x05b0      8B  FOnCloseQuery : TCloseQueryEvent
+  +0x05c0      8B  FOnDeactivate : TNotifyEvent
+  +0x05d0      8B  FOnHelp : THelpEvent
+  +0x05e0      8B  FOnHide : TNotifyEvent
+  +0x05f0      8B  FOnPaint : TNotifyEvent
+  +0x0600      8B  FOnShortCut : TShortCutEvent
+  +0x0610      8B  FOnShow : TNotifyEvent
+  +0x0620      8B  FOnCreate : TNotifyEvent
+  +0x0630      8B  FOnDestroy : TNotifyEvent
+  +0x0640      8B  FAlphaBlend : Boolean
+  +0x0641      8B  FAlphaBlendValue : Byte
+  +0x0648      8B  FPopupChildren : TList
+  +0x0650      8B  FPopupMode : TPopupMode
+  +0x0658      8B  FPopupParent : TCustomForm
+  +0x0660      8B  FRecreateChildren : TList
+  +0x0668      8B  FPopupWnds : TPopupWndArray
+  +0x0670      8B  FInternalPopupParent : TCustomForm
+  +0x0678      8B  FInternalPopupParentWnd : HWND
+  +0x0680      8B  FScreenSnap : Boolean
+  +0x0684      8B  FSnapBuffer : Integer
+  +0x0688      8B  FTransparentColor : Boolean
+  +0x068c      8B  FTransparentColorValue : TColor
+  +0x0690      8B  FCreatingMainForm : Boolean
+  +0x0698      8B  FGlassFrame : TGlassFrame
+  +0x06a0      8B  FCustomTitleBar : TTitleBar
+  +0x06a8      8B  FRefreshGlassFrame : Boolean
+  +0x06a9      8B  FNeedToHideDesignerCaption : Boolean
+  +0x06b0      8B  FClientHandle : HWND
+  +0x06b8      8B  FClientInstance : Pointer
+  +0x06c0      8B  FClientWidth : Integer
+  +0x06c4      8B  FClientHeight : Integer
+  +0x06c8      8B  FFormState : TFormState
+  +0x06d0      8B  lblPrompt : TLabel
+  +0x06d8      8B  c_Parameter : TComboBox
+  +0x06e0      8B  bGotVK_RETURN_DOWN : Boolean
+  +0x06e8      8B  s_DynamicInput : string [managed]

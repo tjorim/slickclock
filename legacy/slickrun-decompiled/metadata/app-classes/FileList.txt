@@ -1,0 +1,90 @@
+unit FileList
+
+class TFileList
+  virtual Virtual_0 @ 0x4fef20
+  virtual Virtual_1 @ 0x500fa0
+  virtual Virtual_2 @ 0x503880
+  virtual Virtual_3 @ 0x503ce0
+  virtual Virtual_4 @ 0x503d30
+  virtual Virtual_5 @ 0x503d40
+  virtual Virtual_6 @ 0x503d50
+  virtual Virtual_7 @ 0x501b20
+  virtual Virtual_8 @ 0x5044f0
+  virtual Virtual_9 @ 0x504570
+  virtual Virtual_10 @ 0x504730
+  virtual Virtual_11 @ 0x5007c0
+  virtual Virtual_12 @ 0x502900
+  virtual Virtual_13 @ 0x5047b0
+  virtual Virtual_14 @ 0x5048a0
+  virtual Virtual_15 @ 0x503620
+  virtual Virtual_16 @ 0x503640
+  virtual Virtual_17 @ 0x5036c0
+  virtual Virtual_18 @ 0x503930
+  virtual Virtual_19 @ 0x503a80
+  virtual Virtual_20 @ 0x503b80
+  virtual Virtual_21 @ 0x501aa0
+  virtual Virtual_22 @ 0x503e10
+  virtual Virtual_23 @ 0x5042a0
+  virtual Virtual_24 @ 0x504310
+  virtual Virtual_25 @ 0x504380
+  virtual Virtual_26 @ 0x5043a0
+  virtual Virtual_27 @ 0x502060
+  virtual Virtual_28 @ 0x5020e0
+  virtual Virtual_29 @ 0x502160
+  virtual Virtual_30 @ 0x502180
+  virtual Virtual_31 @ 0x502330
+  virtual Virtual_32 @ 0x502580
+  virtual Virtual_33 @ 0x5025a0
+  virtual Virtual_34 @ 0x502620
+  virtual Virtual_35 @ 0x502640
+  virtual Virtual_36 @ 0x502890
+  virtual Virtual_37 @ 0x5038d0
+  virtual Virtual_38 @ 0x503900
+  virtual Virtual_39 @ 0x504410
+  virtual Virtual_40 @ 0x503c40
+  virtual Virtual_41 @ 0x504820
+  virtual Virtual_42 @ 0x504850
+  +0x0008      8B  FEncoding : TEncoding
+  +0x0010      8B  FDefaultEncoding : TEncoding
+  +0x0018      8B  FLineBreak : string
+  +0x0020      8B  FAdapter : IStringsAdapter
+  +0x0028      8B  FUpdateCount : Integer
+  +0x002c      8B  FDelimiter : Char
+  +0x002e      8B  FQuoteChar : Char
+  +0x0030      8B  FNameValueSeparator : Char
+  +0x0032      8B  FOptions : TStringsOptions
+  +0x0038      8B  FList : TStringItemList
+  +0x0040      8B  FCount : Integer
+  +0x0044      8B  FCapacity : Integer
+  +0x0048      8B  FSorted : Boolean
+  +0x0049      8B  FDuplicates : TDuplicates
+  +0x004a      8B  FCaseSensitive : Boolean
+  +0x0050      8B  FOnChange : TNotifyEvent
+  +0x0060      8B  FOnChanging : TNotifyEvent
+  +0x0070      8B  FOwnsObject : Boolean
+  +0x0071      8B  FOverridden : TStringList.TOverridden
+  +0x0078      8B  fOnDone : TNotifyEvent
+  +0x0088      8B  FilterString : string [managed]
+
+class TFindThread
+  virtual Virtual_0 @ 0x51aca0
+  virtual Virtual_1 @ 0x51acd0
+  virtual Virtual_2 @ 0x7626b0
+  virtual Virtual_3 @ 0x51aad0
+  +0x0008      8B  FThreadID : Cardinal
+  +0x0010      8B  FHandle : NativeUInt
+  +0x0018      8B  FStarted : Boolean
+  +0x0019      8B  FCreateSuspended : Boolean
+  +0x001a      8B  FTerminated : Boolean
+  +0x001b      8B  FSuspended : Boolean
+  +0x001c      8B  FFreeOnTerminate : Boolean
+  +0x001d      8B  FFinished : Boolean
+  +0x0020      8B  FReturnValue : Integer
+  +0x0028      8B  FOnTerminate : TNotifyEvent
+  +0x0038      8B  FFatalException : TObject
+  +0x0040      8B  FExternalThread : Boolean
+  +0x0041      8B  FShutdown : Boolean
+  +0x0048      8B  fStartPath1 : string [managed]
+  +0x0050      8B  fStartPath2 : string [managed]
+  +0x0058      8B  fThreadCreator : TFileList
+  +0x0060      8B  fFilterString : string [managed]

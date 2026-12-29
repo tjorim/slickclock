@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 APP_UNITS = frozenset(
@@ -43,7 +44,35 @@ UNIT_TO_FILENAME = {
     "frmFormatString": "frmFormatString",
     "jot1": "jot1",
     "run1": "run1",
+    "Settings": "Settings",
+    "ShortcutList": "ShortcutList",
+    "FileList": "FileList",
+    "ActiveScript": "ActiveScript",
+    "AutoThread": "AutoThread",
+    "SimpleDragDrop": "SimpleDragDrop",
 }
+
+# PACKAGEINFO units with no RTTI classes in sr.exe (program/helpers).
+PROCEDURAL_UNITS = ("SR", "uCommon", "Shell", "cpuusage")
+
+IDENT_RE = re.compile(rb"[A-Za-z_][A-Za-z0-9_]{4,80}")
+MAGICWORD_HINTS = (
+    b"LoadFrom",
+    b"SaveTo",
+    b"MagicWord",
+    b"Shortcut",
+    b"GetMagic",
+    b"UserQRS",
+    b".qrs",
+)
+
+
+@dataclass
+class ClassInfo:
+    name: str
+    published: list[tuple[str, str]] = field(default_factory=list)
+    virtual: list[tuple[str, str]] = field(default_factory=list)
+    layout: list[str] = field(default_factory=list)
 
 
 def read_dump(path: Path) -> str:
@@ -60,75 +89,113 @@ def read_dump(path: Path) -> str:
     return raw
 
 
-def extract_app_classes(dump: str, out_dir: Path) -> dict[str, list[tuple[str, list[tuple[str, str]]]]]:
-    """Return unit -> [(class_name, [(method, addr), ...])]."""
+def _flush_class(
+    result: dict[str, list[ClassInfo]],
+    unit: str | None,
+    info: ClassInfo | None,
+) -> None:
+    if unit in APP_UNITS and info is not None:
+        result.setdefault(unit, []).append(info)
+
+
+def extract_app_classes(dump: str, out_dir: Path) -> dict[str, list[ClassInfo]]:
+    """Return unit -> class metadata from undelphi RTTI sections."""
     lines = dump.splitlines()
-    result: dict[str, list[tuple[str, list[tuple[str, str]]]]] = {}
-    i = 0
+    result: dict[str, list[ClassInfo]] = {}
     unit_re = re.compile(r"^  === unit (.+) - (\d+) classes ===$")
     class_re = re.compile(r"^  (\w[\w.]*) - size=\d+B")
     method_re = re.compile(r"^\s+0x([0-9a-fA-F]+)\s+(\w+)$")
+    virtual_re = re.compile(r"^\s+slot\s+\d+\s+slot_va=0x[0-9a-fA-F]+\s+code=0x([0-9a-fA-F]+)")
 
     current_unit: str | None = None
-    current_class: str | None = None
-    in_methods = False
-    methods: list[tuple[str, str]] = []
+    info: ClassInfo | None = None
+    in_published = False
+    in_virtual = False
+    in_layout = False
 
-    while i < len(lines):
-        line = lines[i]
+    for line in lines:
         m = unit_re.match(line)
         if m:
-            if current_unit and current_class and methods:
-                result.setdefault(current_unit, []).append((current_class, methods))
+            _flush_class(result, current_unit, info)
             current_unit = m.group(1)
-            current_class = None
-            methods = []
-            in_methods = False
-            i += 1
+            info = None
+            in_published = in_virtual = in_layout = False
             continue
 
         if current_unit not in APP_UNITS:
-            i += 1
             continue
 
         m = class_re.match(line)
         if m:
-            if current_class and methods:
-                result.setdefault(current_unit, []).append((current_class, methods))
-            current_class = m.group(1)
-            methods = []
-            in_methods = False
-            i += 1
+            _flush_class(result, current_unit, info)
+            info = ClassInfo(name=m.group(1))
+            in_published = in_virtual = in_layout = False
             continue
 
-        if line.strip() == "published methods (" or line.startswith("    published methods ("):
-            in_methods = True
-            i += 1
+        if info is None:
             continue
 
-        if in_methods:
-            if line.startswith("    virtual methods") or line.startswith("    init table") or line.startswith("    extended-RTTI") or line.startswith("    fields") or line.startswith("    instance layout") or line.startswith("    interfaces") or line.startswith("  === unit "):
-                in_methods = False
-                if current_class and methods:
-                    result.setdefault(current_unit, []).append((current_class, methods))
-                    methods = []
+        if line.startswith("    published methods ("):
+            in_published = True
+            in_virtual = in_layout = False
+            continue
+        if line.startswith("    virtual methods ("):
+            in_virtual = True
+            in_published = in_layout = False
+            continue
+        if line.startswith("    instance layout"):
+            in_layout = True
+            in_published = in_virtual = False
+            continue
+
+        if line.startswith("  === unit "):
+            _flush_class(result, current_unit, info)
+            info = None
+            continue
+
+        if in_published:
+            if line.startswith("    virtual methods") or line.startswith("    init table") or line.startswith(
+                "    instance layout"
+            ):
+                in_published = False
                 continue
             mm = method_re.match(line)
             if mm:
-                methods.append((mm.group(2), mm.group(1)))
-        i += 1
+                info.published.append((mm.group(2), mm.group(1)))
 
-    if current_unit in APP_UNITS and current_class and methods:
-        result.setdefault(current_unit, []).append((current_class, methods))
+        elif in_virtual:
+            if line.startswith("    init table") or line.startswith("    instance layout") or line.startswith(
+                "    extended-RTTI"
+            ):
+                in_virtual = False
+                continue
+            vm = virtual_re.match(line)
+            if vm:
+                addr = vm.group(1)
+                name = f"Virtual_{len(info.virtual)}"
+                info.virtual.append((name, addr))
+
+        elif in_layout:
+            if line.startswith("  === unit ") or class_re.match(line):
+                in_layout = False
+                continue
+            if line.strip().startswith("+0x") and ":" in line:
+                info.layout.append(line.strip())
+
+    _flush_class(result, current_unit, info)
 
     classes_dir = out_dir / "metadata" / "app-classes"
     classes_dir.mkdir(parents=True, exist_ok=True)
     for unit, classes in sorted(result.items()):
         text = [f"unit {unit}", ""]
-        for cls, meths in classes:
-            text.append(f"class {cls}")
-            for name, addr in meths:
-                text.append(f"  {name} @ 0x{addr}")
+        for cls in classes:
+            text.append(f"class {cls.name}")
+            for name, addr in cls.published:
+                text.append(f"  published {name} @ 0x{addr}")
+            for name, addr in cls.virtual:
+                text.append(f"  virtual {name} @ 0x{addr}")
+            for row in cls.layout:
+                text.append(f"  {row}")
             text.append("")
         (classes_dir / f"{unit}.txt").write_text("\n".join(text), encoding="utf-8")
     return result
@@ -153,7 +220,7 @@ def extract_forms(dump: str, forms_dir: Path) -> None:
         (forms_dir / filename).write_text(chunk, encoding="utf-8")
 
 
-def write_pas_skeletons(class_map: dict, pas_dir: Path) -> None:
+def write_pas_skeletons(class_map: dict[str, list[ClassInfo]], pas_dir: Path) -> None:
     pas_dir.mkdir(parents=True, exist_ok=True)
     for unit, classes in sorted(class_map.items()):
         fname = UNIT_TO_FILENAME.get(unit, unit)
@@ -167,61 +234,82 @@ def write_pas_skeletons(class_map: dict, pas_dir: Path) -> None:
             "  System.SysUtils, Vcl.Forms, Vcl.Controls, Vcl.StdCtrls;",
             "",
         ]
-        for cls, meths in classes:
-            parent = "TForm" if cls.startswith("Tfrm") or cls in ("TMain", "TFrm_Jot") else "TObject"
-            if cls == "TSlickRunSettings":
+        for cls in classes:
+            cname = cls.name
+            parent = "TForm" if cname.startswith("Tfrm") or cname in ("TMain", "TFrm_Jot") else "TObject"
+            if cname == "TSlickRunSettings":
                 parent = "TObject"
-            elif cls in ("TMagicWordList", "TMagicWord", "TFileList", "TAutoThread", "TFindThread"):
+            elif cname in ("TMagicWordList", "TMagicWord", "TFileList", "TAutoThread", "TFindThread"):
                 parent = "TObject"
-            lines.append(f"type")
-            lines.append(f"  {cls} = class({parent})")
-            for name, addr in meths:
+            lines.append("type")
+            lines.append(f"  {cname} = class({parent})")
+            for row in cls.layout:
+                lines.append(f"    {{ {row} }}")
+            for name, addr in cls.published:
                 lines.append(f"    procedure {name}; // RVA 0x{addr}")
-            lines.append(f"  end;")
+            for name, addr in cls.virtual:
+                lines.append(f"    procedure {name}; virtual; // RVA 0x{addr}")
+            lines.append("  end;")
             lines.append("")
         lines.extend(["implementation", "", "{ See legacy/slickrun-decompiled/disasm/ }", "", "end."])
         (pas_dir / f"{fname}.pas").write_text("\n".join(lines), encoding="utf-8")
 
 
+def disassemble_at(
+    exe: Path,
+    objdump: Path,
+    out_file: Path,
+    start: int,
+    header: str,
+    max_insn: int = 120,
+) -> None:
+    stop = start + max_insn * 8
+    try:
+        proc = subprocess.run(
+            [
+                str(objdump),
+                "-d",
+                f"--start-address=0x{start:x}",
+                f"--stop-address=0x{stop:x}",
+                str(exe),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        out_file.write_text(f"; disassembly failed: {e}\n", encoding="utf-8")
+        return
+    body = proc.stdout or proc.stderr or "; empty"
+    out_file.write_text(header + body, encoding="utf-8")
+
+
 def disassemble_methods(
     exe: Path,
     objdump: Path,
-    class_map: dict,
+    class_map: dict[str, list[ClassInfo]],
     disasm_dir: Path,
     max_insn: int = 120,
 ) -> None:
     disasm_dir.mkdir(parents=True, exist_ok=True)
     seen: set[str] = set()
     for unit, classes in class_map.items():
-        for cls, meths in classes:
-            for name, addr in meths:
+        for cls in classes:
+            for label, addr in (*cls.published, *cls.virtual):
                 key = addr.lower()
                 if key in seen:
                     continue
                 seen.add(key)
-                start = int(addr, 16)
-                stop = start + max_insn * 8
-                out_file = disasm_dir / f"{addr}_{name}.asm"
-                try:
-                    proc = subprocess.run(
-                        [
-                            str(objdump),
-                            "-d",
-                            f"--start-address=0x{start:x}",
-                            f"--stop-address=0x{stop:x}",
-                            str(exe),
-                        ],
-                        capture_output=True,
-                        text=True,
-                        timeout=30,
-                        check=False,
-                    )
-                except (OSError, subprocess.TimeoutExpired) as e:
-                    out_file.write_text(f"; disassembly failed: {e}\n", encoding="utf-8")
-                    continue
-                body = proc.stdout or proc.stderr or "; empty"
-                header = f"; {unit}::{cls}::{name} @ 0x{addr}\n"
-                out_file.write_text(header + body, encoding="utf-8")
+                out_file = disasm_dir / f"{addr}_{label}.asm"
+                disassemble_at(
+                    exe,
+                    objdump,
+                    out_file,
+                    int(addr, 16),
+                    f"; {unit}::{cls.name}::{label} @ 0x{addr}\n",
+                    max_insn,
+                )
 
 
 def write_readme(out_dir: Path) -> None:
@@ -240,8 +328,10 @@ disassembly.
 | Path | Contents |
 |------|----------|
 | `forms/` | Seven VCL forms parsed from embedded resources (Main command bar, Setup, Jot, …) |
-| `pas/` | Unit skeletons with class shapes and published method names + RVAs |
+| `pas/` | Unit skeletons with class layouts and published/virtual method RVAs |
+| `pas-recovered/` | Hand/decompiler-assisted Pascal for core command + word-list logic |
 | `disasm/` | `objdump` slices for each published form method |
+| `disasm/core/` | Larger slices for command dispatch, shell launch, word list (see `metadata/recovered-targets.txt`) |
 | `metadata/` | Per-unit class/method catalogs and the full `undelphi` analyzer dump |
 | `original/` | Installer notes only (binary not committed; see `original/README.md`) |
 
@@ -253,10 +343,10 @@ disassembly.
 
 ## Limits
 
-- Units without classes (`SR`, `uCommon`, `Shell`, `cpuusage`, …) appear in `PACKAGEINFO`
-  but have no RTTI class section; their routines are not listed here yet.
-- `TMagicWordList` helpers (`LoadFromFile`, `GetMagicWord`, …) are largely non-published and
-  need deeper symbol recovery (Ghidra + DelphiReSym, or manual RE).
+- Procedural units (`SR`, `uCommon`, `Shell`, `cpuusage`) are partially recovered under
+  `pas-recovered/` and `disasm/core/`; run `tools/slickrun-re/export_deep.py` after the base export.
+- Full procedure names and parameter lists still benefit from **Ghidra 11.3+ and DelphiReSym**
+  (see `tools/slickrun-re/README.md`).
 - Word packs (`.qrs`) were never encrypted; they are INI-style text (see Blurt import).
 
 ## Regenerating

@@ -1,0 +1,43 @@
+unit ActiveScript
+
+class TpsvScriptGlobalObjects
+  +0x0008      8B  FIntfList : IInterfaceList [managed]
+  +0x0010      8B  FNamedList : TStrings
+
+class TpsvActiveScriptSite
+  virtual Virtual_0 @ 0x4fef20
+  virtual Virtual_1 @ 0x51cad0
+  virtual Virtual_2 @ 0x4fedf0
+  virtual Virtual_3 @ 0x51c090
+  virtual Virtual_4 @ 0x51cca0
+  virtual Virtual_5 @ 0x51ca30
+  virtual Virtual_6 @ 0x51ccb0
+  virtual Virtual_7 @ 0x51e1c0
+  virtual Virtual_8 @ 0x51e1d0
+  virtual Virtual_9 @ 0x51dea0
+  virtual Virtual_10 @ 0x51d8d0
+  virtual Virtual_11 @ 0x51e330
+  virtual Virtual_12 @ 0x51ccf0
+  virtual Virtual_13 @ 0x51ccd0
+  virtual Virtual_14 @ 0x51e340
+  virtual Virtual_15 @ 0x764a20
+  virtual Virtual_16 @ 0x51e140
+  +0x0008      8B  FOwner : TComponent
+  +0x0010      8B  FName : TComponentName
+  +0x0018      8B  FTag : NativeInt
+  +0x0020      8B  FComponents : TList<System.Classes.TComponent>
+  +0x0028      8B  FFreeNotifies : TList<System.Classes.TComponent>
+  +0x0030      8B  FDesignInfo : Integer
+  +0x0034      8B  FComponentState : TComponentState
+  +0x0038      8B  FVCLComObject : Pointer
+  +0x0040      8B  FObservers : TObservers
+  +0x0048      8B  FOnGetDeltaStreams : TGetDeltaStreamsEvent
+  +0x0058      8B  FComponentStyle : TComponentStyle
+  +0x0060      8B  FSortedComponents : TList<System.Classes.TComponent>
+  +0x0078      8B  FUseSafeSubset : Boolean
+  +0x0080      8B  FDisp : OleVariant [managed]
+  +0x0098      8B  FGlobalObjects : TpsvScriptGlobalObjects
+  +0x00a0      8B  FOnError : TOnActiveScriptError
+  +0x00b0      8B  FEngine : IActiveScript [managed]
+  +0x00b8      8B  FParser : IActiveScriptParse [managed]
+  +0x00c0      8B  FScriptLanguage : string [managed]

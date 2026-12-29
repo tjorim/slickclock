@@ -1,0 +1,24 @@
+unit ShortcutList
+
+class TMagicWord
+  +0x0008      8B  MagicWord : string [managed]
+  +0x0010      8B  ExeName : string [managed]
+  +0x0018      8B  Path : string [managed]
+  +0x0020      8B  Params : string [managed]
+  +0x0028      8B  Notes : string [managed]
+  +0x0030      8B  GUID : string [managed]
+  +0x0038      8B  StartMode : Integer
+  +0x003c      8B  RunAsAdmin : Boolean
+  +0x003d      8B  RunAsAny : Boolean
+  +0x003e      8B  Disable32BitRedir : Boolean
+  +0x0040      8B  UseCount : Integer
+
+class TMagicWordList
+  virtual Virtual_0 @ 0x4fc950
+  virtual Virtual_1 @ 0x5b1fb0
+  virtual Virtual_2 @ 0x4fc670
+  virtual Virtual_3 @ 0x4fc740
+  +0x0008      8B  FList : TPointerList
+  +0x0010      8B  FCount : Integer
+  +0x0014      8B  FCapacity : Integer
+  +0x0018      8B  FOwnsObjects : Boolean
