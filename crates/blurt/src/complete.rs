@@ -80,6 +80,13 @@ pub fn prev_stop(text: &str, from: usize) -> usize {
     v.iter().rposition(|c| is_stop(*c)).map_or(0, |i| i + 1)
 }
 
+/// Delete the selection, or back to the previous stop when nothing is selected.
+pub fn delete_prev_stop(text: &str, from: usize, to: usize) -> (String, usize) {
+    let cut = if from != to { from } else { prev_stop(text, from) };
+    let out: String = text.chars().enumerate().filter(|&(i, _)| i < cut || i >= to).map(|(_, c)| c).collect();
+    (out, cut)
+}
+
 /// Swap the last two terms.
 pub fn transpose(text: &str) -> String {
     let mut v: Vec<&str> = text.split_whitespace().collect();
@@ -155,6 +162,10 @@ mod tests {
         assert_eq!(prev_stop("docs/api x", 9), 5);
         assert_eq!(prev_stop("docs/api x", 5), 0);
         assert_eq!(prev_stop("", 0), 0);
+        assert_eq!(delete_prev_stop("docs/api x", 10, 10), ("docs/api ".into(), 9));
+        assert_eq!(delete_prev_stop("docs/api ", 9, 9), ("docs/".into(), 5));
+        assert_eq!(delete_prev_stop("docs/", 5, 5), ("".into(), 0));
+        assert_eq!(delete_prev_stop("docs/api x", 5, 8), ("docs/ x".into(), 5));
         assert_eq!(transpose("copy a b"), "copy b a");
         assert_eq!(transpose("one"), "one");
     }

@@ -65,7 +65,10 @@ impl Word {
     }
     /// True if running this word without arguments should ask for some.
     pub fn wants_input(&self) -> bool {
-        [&self.target, &self.params].iter().any(|s| s.contains("$W$") || s.contains("$I$"))
+        [&self.target, &self.params].iter().any(|s| {
+            let u = s.to_ascii_uppercase();
+            u.contains("$W$") || u.contains("$I$")
+        })
     }
 }
 
