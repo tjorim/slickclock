@@ -30,7 +30,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "clock-core"
 version = "0.6.0"
-source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=9a35babd84c9744fa79b5d921a19c570e81198f1#9a35babd84c9744fa79b5d921a19c570e81198f1"
+source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=d5b52cf7cb9e90171fb5228176570999844d014f#d5b52cf7cb9e90171fb5228176570999844d014f"
 dependencies = [
  "time",
 ]
@@ -38,7 +38,7 @@ dependencies = [
 [[package]]
 name = "clock-windows"
 version = "0.6.0"
-source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=9a35babd84c9744fa79b5d921a19c570e81198f1#9a35babd84c9744fa79b5d921a19c570e81198f1"
+source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=d5b52cf7cb9e90171fb5228176570999844d014f#d5b52cf7cb9e90171fb5228176570999844d014f"
 dependencies = [
  "clock-core",
  "libc",
