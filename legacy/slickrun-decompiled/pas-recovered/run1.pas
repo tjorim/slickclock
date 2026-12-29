@@ -39,6 +39,7 @@ type
     Timer_AlertFlash: TTimer;
     Timer_General: TTimer;
     Timer_Hover: TTimer;
+    constructor Create(AOwner: TComponent); override;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure e_CmdEnter(Sender: TObject);
@@ -56,6 +57,7 @@ type
   private
     procedure EnsureControls;
     procedure ApplySettingsToBar;
+    procedure AddModalButtons(Form: TForm; Memo: TMemo);
     procedure ShowSetupEditor(const Seed: string);
     procedure ShowJotEditor;
     procedure ShowCalendarForm(const Args: string);
@@ -111,6 +113,53 @@ begin
     FormStyle := fsStayOnTop
   else
     FormStyle := fsNormal;
+end;
+
+constructor TMain.Create(AOwner: TComponent);
+begin
+  { A linked run1.dfm streams the original controls. Without one, build the
+    borderless command bar here and run the same startup path FormCreate uses. }
+  if FindResource(HInstance, PChar(ClassName), RT_RCDATA) <> 0 then
+    inherited Create(AOwner)
+  else
+  begin
+    inherited CreateNew(AOwner);
+    Caption := 'Run';
+    BorderStyle := bsNone;
+    FormStyle := fsStayOnTop;
+    ClientWidth := 287;
+    ClientHeight := 23;
+    Color := clBlack;
+    OnDestroy := FormDestroy;
+    FormCreate(Self);
+  end;
+end;
+
+procedure TMain.AddModalButtons(Form: TForm; Memo: TMemo);
+var
+  Panel: TPanel;
+  OkBtn, CancelBtn: TButton;
+begin
+  Panel := TPanel.Create(Form);
+  Panel.Parent := Form;
+  Panel.Align := alBottom;
+  Panel.Height := 36;
+  Panel.BevelOuter := bvNone;
+  OkBtn := TButton.Create(Form);
+  OkBtn.Parent := Panel;
+  OkBtn.Caption := 'OK';
+  OkBtn.ModalResult := mrOk;
+  OkBtn.Default := True;
+  OkBtn.Left := 8;
+  OkBtn.Top := 4;
+  CancelBtn := TButton.Create(Form);
+  CancelBtn.Parent := Panel;
+  CancelBtn.Caption := 'Cancel';
+  CancelBtn.ModalResult := mrCancel;
+  CancelBtn.Cancel := True;
+  CancelBtn.Left := 96;
+  CancelBtn.Top := 4;
+  Memo.Align := alClient;
 end;
 
 procedure TMain.FormCreate(Sender: TObject);
@@ -216,8 +265,8 @@ begin
     Form.Height := SlickRunSettings.Frm_SetupHeight;
     Form.Position := poScreenCenter;
     Memo.Parent := Form;
-    Memo.Align := alClient;
     Memo.ScrollBars := ssBoth;
+    AddModalButtons(Form, Memo);
     if FileExists(LibraryFile) then
       Memo.Lines.LoadFromFile(LibraryFile);
     if Seed <> '' then
@@ -250,7 +299,7 @@ begin
     Form.Left := SlickRunSettings.Frm_JotLeft;
     Form.Top := SlickRunSettings.Frm_JotTop;
     Memo.Parent := Form;
-    Memo.Align := alClient;
+    AddModalButtons(Form, Memo);
     if FileExists(SlickRunSettings.JotFilePath) then
       Memo.Lines.LoadFromFile(SlickRunSettings.JotFilePath);
     if Form.ShowModal = mrOk then

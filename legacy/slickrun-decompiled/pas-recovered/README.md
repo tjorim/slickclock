@@ -17,7 +17,7 @@ comments, and structure are recovered from `sr.exe`.
 | `SlickRun.dpr` | program entry point |
 
 Build: open `SlickRun.dpr` in Delphi 11 and compile for Win64. `TMain`
-creates its command edit at runtime when no DFM is linked; copy
+creates the command bar at runtime when no DFM is linked; copy
 `../forms/Main.dfm` to `run1.dfm` and add `{$R *.dfm}` to `run1.pas` to use
 the original layout.
 
@@ -34,4 +34,7 @@ Fidelity notes:
   (`frmSetup`, `Frm_Jot`, `frmCal`; layouts in `../forms/`). Here they are
   working modal editors created at runtime and wired through the `SR`
   callbacks, so the reconstructed program is functional without them.
-- `ImportLegacyDAT` returns `False` on success, matching the binary.
+- `ImportLegacyDAT` reads 774-byte records (`$306`) of short strings and
+  returns `False` even on success, matching the binary.
+- Without a linked `run1.dfm`, `TMain.Create` builds the borderless bar and
+  runs `FormCreate` itself, so `SlickRun.dpr` starts without a resource file.

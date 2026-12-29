@@ -14,8 +14,6 @@ uses
   Shell in 'Shell.pas',
   uCommon in 'uCommon.pas';
 
-{$R *.res}
-
 begin
   Application.Initialize;
   Application.MainFormOnTaskbar := True;

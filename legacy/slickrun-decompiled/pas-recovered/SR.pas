@@ -137,7 +137,7 @@ end;
 
 function EvaluateVBScript(const Expression: string; out Value: string): Boolean;
 var
-  Script, Expr: string;
+  Expr: string;
   Control: OleVariant;
 begin
   Result := False;
@@ -173,7 +173,6 @@ end;
 
 function PromptForMacros(var Text: string; const Notes: string): Boolean;
 var
-  AtPos: Integer;
   Value, Prompt: string;
 
   function AskOne(const Macro: string): Boolean;

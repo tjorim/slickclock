@@ -9,7 +9,7 @@ unit ShortcutList;
 interface
 
 uses
-  System.Classes, System.SysUtils, System.IniFiles, System.Contnrs;
+  System.Classes, System.SysUtils, System.IniFiles, System.Contnrs, Winapi.Windows;
 
 type
   TMagicWord = class
@@ -266,34 +266,32 @@ begin
 end;
 
 function TMagicWordList.ImportLegacyDAT(const Filename: string): Boolean;
-var
-  F: TextFile;
-  Aliases, ExeName, Path, Params, Notes: string;
-
-  function ReadField(out S: string): Boolean;
-  begin
-    if Eof(F) then
-      Exit(False);
-    ReadLn(F, S);
-    Result := True;
+type
+  { Record size passed to Reset is $306 (774): four ShortString fields of
+    129 bytes and one of 258 bytes. }
+  TLegacyRecord = packed record
+    Aliases: string[128];
+    ExeName: string[128];
+    Path: string[128];
+    Params: string[257];
+    Notes: string[128];
   end;
-
+var
+  F: file;
+  Rec: TLegacyRecord;
 begin
-  { Legacy DAT records are five text lines per word, in CreateMagicWord
-    order. The binary always returns False from this method. }
+  { The binary always returns False from this method, including on success. }
   Result := False;
   Clear;
+  if not FileExists(Filename) then
+    Exit;
   AssignFile(F, Filename);
-  Reset(F);
+  Reset(F, SizeOf(TLegacyRecord));
   try
-    while not Eof(F) do
+    while not Eof(F) then
     begin
-      if not ReadField(Aliases) then Break;
-      if not ReadField(ExeName) then Break;
-      if not ReadField(Path) then Break;
-      if not ReadField(Params) then Break;
-      if not ReadField(Notes) then Break;
-      Add(CreateMagicWord(Aliases, ExeName, Path, Params, Notes, 1));
+      BlockRead(F, Rec, 1);
+      Add(CreateMagicWord(Rec.Aliases, Rec.ExeName, Rec.Path, Rec.Params, Rec.Notes, 1));
     end;
   finally
     CloseFile(F);
