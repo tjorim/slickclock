@@ -23,11 +23,15 @@ struct App {
     cfg: Config,
     words: Vec<Word>,
     history: History,
-    queue: VecDeque<(Instant, Action)>,
+    /// What is still to be done, and the line in the history that asked for it.
+    queue: VecDeque<(Instant, Action, Option<String>)>,
+    /// A word that could not open its target, and why, until it has been asked about.
+    broken: Option<(Word, String)>,
     /// A message under the bar, and when to take it down.
     flash: Option<(String, Instant)>,
-    /// Words that need input, and whether to run them as administrator. The bar asks for the first one.
-    questions: VecDeque<(Word, bool)>,
+    /// Words that need input, whether to run them as administrator, and their line in the history. The bar asks for
+    /// the first one.
+    questions: VecDeque<(Word, bool, Option<String>)>,
     cpu_last: (u64, u64),
     cpu: u64,
 }
@@ -45,6 +49,8 @@ thread_local! {
     static BEFORE: Cell<HWND> = const { Cell::new(null_mut()) };
     static WITHIN: RefCell<Option<Within>> = const { RefCell::new(None) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
+    /// The question about a broken word is open.
+    static FIXING: Cell<bool> = const { Cell::new(false) };
 }
 
 fn app<R>(f: impl FnOnce(&mut App) -> R) -> R { APP.with_borrow_mut(f) }
@@ -60,6 +66,7 @@ const WAKE: u32 = WM_APP + 2;
 const MAIL: u32 = WM_APP + 3;
 const RELOAD: u32 = WM_APP + 4;
 const MOVE_NOTES: u32 = WM_APP + 5;
+const BROKEN: u32 = WM_APP + 6;
 /// The bar's window class, for programs that need to find it.
 pub const BAR_CLASS: &str = "BlurtBar";
 /// Marks a WM_COPYDATA message as a command line from another thread.
@@ -176,6 +183,8 @@ pub enum Open {
     Help,
     /// A new word, with what is already known about it.
     NewWord(Word),
+    /// A word that is there already, to change it.
+    EditWord(Word),
     Calendar,
 }
 
@@ -362,13 +371,13 @@ fn layout() {
 fn note() -> Option<String> {
     app(|a| match (&a.flash, a.questions.front()) {
         (Some(f), _) => Some(f.0.clone()),
-        (None, Some((w, _))) if w.notes.trim().is_empty() => Some("Type the rest, then press Enter".into()),
-        (None, Some((w, _))) => Some(w.notes.clone()),
+        (None, Some((w, ..))) if w.notes.trim().is_empty() => Some("Type the rest, then press Enter".into()),
+        (None, Some((w, ..))) => Some(w.notes.clone()),
         (None, None) => None,
     })
 }
 /// The name of the word that needs input, in front of where it is typed.
-fn prompt() -> Option<String> { app(|a| a.questions.front().map(|(w, _)| w.aliases().next().unwrap_or("").to_owned())) }
+fn prompt() -> Option<String> { app(|a| a.questions.front().map(|(w, ..)| w.aliases().next().unwrap_or("").to_owned())) }
 /// How much room that takes, with the gap after it. A long name leaves most of the bar to type in.
 fn prompt_width() -> i32 {
     let Some(name) = prompt() else { return 0 };
@@ -431,6 +440,8 @@ fn save_place() {
 // ---- coming and going ----
 
 fn activate() {
+    // The question has to be answered first.
+    if FIXING.get() { return show_question() }
     unsafe {
         let (bar, front) = (BAR.get(), GetForegroundWindow());
         if front != bar { BEFORE.set(front) }
@@ -488,8 +499,8 @@ fn engine<R>(f: impl FnOnce(&Engine) -> R) -> R {
     let (words, ext) = app(|a| (a.words.clone(), a.cfg.web_extensions.clone()));
     f(&Engine { words: &words, web_extensions: &ext, host: &exec::Real })
 }
-fn run_word(w: &Word, args: &str, admin: bool) { enqueue(engine(|e| e.word(w, args, admin))) }
-fn run_hook(name: &str, args: &str) { if let Some(s) = engine(|e| e.named(name, args)) { enqueue(s) } }
+fn run_word(w: &Word, args: &str, admin: bool, from: Option<String>) { enqueue(engine(|e| e.word(w, args, admin)), from) }
+fn run_hook(name: &str, args: &str) { if let Some(s) = engine(|e| e.named(name, args)) { enqueue(s, None) } }
 
 fn post(m: Mail) {
     app(|a| a.mail.push_back(m));
@@ -502,7 +513,7 @@ fn open_mail() {
                 let steps = engine(|e| e.run(&s, false));
                 // An answer is shown in the bar, so bring it up.
                 if steps.iter().any(|s| matches!(s.action, Action::Answer(_))) { drop_questions(); activate() }
-                enqueue(steps);
+                enqueue(steps, None);
             }
             Mail::File(f) => new_word_for(&f),
             Mail::ForNotes(s) => notes::insert(&s),
@@ -529,13 +540,14 @@ fn submit(line: &str, remember: bool, admin: bool) {
     let steps = engine(|e| e.run(&line, admin));
     if steps.is_empty() { return }
     if remember { app(|a| a.history.push(&line)); save_history(); }
+    let from = remember.then_some(line);
     let stays = matches!(steps[0].action, Action::Answer(_) | Action::Fail(_) | Action::Ask(..));
     if !stays { set_text(EDIT.get(), ""); rest(); }
-    enqueue(steps);
+    enqueue(steps, from);
 }
 /// Ask for a word's input, after any question that is already there.
-fn ask(w: Word, admin: bool) {
-    app(|a| a.questions.push_back((w, admin)));
+fn ask(w: Word, admin: bool, from: Option<String>) {
+    app(|a| a.questions.push_back((w, admin, from)));
     if app(|a| a.questions.len()) == 1 { show_first_question() }
 }
 fn show_first_question() {
@@ -548,25 +560,25 @@ fn show_first_question() {
 }
 /// Run the word with what was typed, or without input leave it. Then ask the next question, if any.
 fn answer(input: &str, admin: bool) {
-    let Some((w, always)) = app(|a| a.questions.pop_front()) else { return };
+    let Some((w, always, from)) = app(|a| a.questions.pop_front()) else { return };
     set_text(EDIT.get(), "");
     let more = asking();
     if more { show_first_question() } else { layout() }
     // The new program may only come forward while we are in front.
-    if input.is_empty() { if !more { dismiss() } } else { if !more { rest() } run_word(&w, input, admin || always) }
+    if input.is_empty() { if !more { dismiss() } } else { if !more { rest() } run_word(&w, input, admin || always, from) }
 }
 /// The bar is needed for something else.
 fn drop_questions() { if app(|a| std::mem::take(&mut a.questions)).front().is_some() { layout() } }
 
-fn enqueue(steps: Vec<Step>) {
+fn enqueue(steps: Vec<Step>, from: Option<String>) {
     app(|a| {
         let mut at = a.queue.back().map_or_else(Instant::now, |q| q.0.max(Instant::now()));
-        for s in steps { at += Duration::from_secs(s.wait as u64); a.queue.push_back((at, s.action)); }
+        for s in steps { at += Duration::from_secs(s.wait as u64); a.queue.push_back((at, s.action, from.clone())); }
     });
     pump();
 }
 fn pump() {
-    while let Some(a) = app(|a| if a.queue.front().is_some_and(|q| q.0 <= Instant::now()) { a.queue.pop_front() } else { None }) { perform(a.1) }
+    while let Some(a) = app(|a| if a.queue.front().is_some_and(|q| q.0 <= Instant::now()) { a.queue.pop_front() } else { None }) { perform(a.1, a.2) }
     unsafe {
         match app(|a| a.queue.front().map(|q| q.0)) {
             Some(t) => { SetTimer(BAR.get(), QUEUE, t.saturating_duration_since(Instant::now()).as_millis() as u32 + 10, None); }
@@ -574,7 +586,7 @@ fn pump() {
         }
     }
 }
-fn perform(action: Action) {
+fn perform(action: Action, from: Option<String>) {
     let result = match action {
         Action::Answer(s) => {
             set_text(EDIT.get(), &s);
@@ -583,17 +595,25 @@ fn perform(action: Action) {
             Ok(())
         }
         Action::Builtin(b) => { builtin(b); Ok(()) }
-        Action::Open { target, params, dir, show, admin, typed } => match (exec::open(&target, &params, &dir, show, admin), typed) {
+        Action::Open { target, params, dir, show, admin, typed, word } => match (exec::open(&target, &params, &dir, show, admin), typed) {
             (Err(_), Some(line)) => {
                 // The whole line may be a path with spaces in it.
                 if line.contains(' ') && std::path::Path::new(&line).exists() { exec::open(&line, "", "", show, admin) }
                 else {
                     let steps = engine(|e| e.fallback(&line));
                     if matches!(steps[0].action, Action::Fail(_)) { drop_questions(); set_text(EDIT.get(), &line); activate(); }
-                    enqueue(steps);
+                    enqueue(steps, from.clone());
                     Ok(())
                 }
             }
+            (Err(e), None) => match word.filter(|w| !runs_by_itself(w)) {
+                Some(w) => {
+                    failed(from.as_deref());
+                    broken(*w, e);
+                    return;
+                }
+                None => Err(e),
+            },
             (r, _) => r,
         },
         Action::Copy(s) => {
@@ -609,10 +629,38 @@ fn perform(action: Action) {
         Action::System(s) => exec::system(BAR.get(), s),
         Action::SetPos(x, y, w) => { place(x, y, w); save_place(); layout(); Ok(()) }
         Action::Calendar => { leave(Open::Calendar); Ok(()) }
-        Action::Ask(w, admin) => { ask(*w, admin); Ok(()) }
+        Action::Ask(w, admin) => { ask(*w, admin, from.clone()); Ok(()) }
         Action::Fail(e) => Err(e),
     };
-    if let Err(e) = result { flash(&e) }
+    if let Err(e) = result {
+        failed(from.as_deref());
+        flash(&e)
+    }
+}
+/// Mark the line in the history, so that it shows in red.
+fn failed(line: Option<&str>) {
+    let Some(line) = line else { return };
+    app(|a| a.history.fail(line));
+    save_history();
+}
+/// Not typed by anyone, so nobody is waiting for it.
+fn runs_by_itself(w: &Word) -> bool { w.answers_to("_startup") || w.answers_to("_displaychange") }
+/// Ask about it once what is waiting to be done is under way.
+fn broken(word: Word, why: String) {
+    if FIXING.get() { return flash(&why) }
+    app(|a| a.broken = Some((word, why)));
+    unsafe { PostMessageW(BAR.get(), BROKEN, 0, 0); }
+}
+/// Offer to change a word that could not open its target.
+fn offer_fix() {
+    if FIXING.get() { return }
+    let Some((word, why)) = app(|a| a.broken.take()) else { return };
+    let name = word.aliases().next().unwrap_or("").to_owned();
+    FIXING.set(true);
+    unsafe { SetForegroundWindow(BAR.get()); }
+    let yes = confirm(BAR.get(), &format!("{why}\n\nDo you want to change the word \"{name}\"?"));
+    FIXING.set(false);
+    if yes { leave(Open::EditWord(word)) } else { dismiss() }
 }
 fn builtin(b: Builtin) {
     match b {
@@ -846,7 +894,8 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         WM_PAINT => paint(),
         WM_ERASEBKGND => return 1,
         WM_CTLCOLOREDIT => {
-            let (t, b) = app(|a| (a.cfg.text, a.cfg.background));
+            let red = shows_failure(l as HWND);
+            let (t, b) = app(|a| (if red { a.cfg.failed_color() } else { a.cfg.text }, a.cfg.background));
             SetTextColor(w as HDC, bgr(t));
             SetBkColor(w as HDC, bgr(b));
             return BRUSH.get() as isize;
@@ -861,6 +910,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         },
         RELOAD => reload(),
         MOVE_NOTES => move_notes_now(l as HWND, w == 1),
+        BROKEN => offer_fix(),
         WM_COPYDATA => {
             let d = &*(l as *const COPYDATASTRUCT);
             if d.dwData != LINE || d.lpData.is_null() || d.cbData > 64 * 1024 { return 0 }
@@ -939,7 +989,7 @@ fn put(t: &str, from: usize, to: usize) {
 fn put_end(t: &str) { let n = t.chars().count(); put(t, n, n) }
 
 fn paste() {
-    let s = clipboard().split(['\r', '\n', '\t']).map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
+    let s = clipboard_or_files().split(['\r', '\n', '\t']).map(str::trim).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
     app(|a| a.history.rewind());
     send(EDIT.get(), EM_REPLACESEL, 1, wide(&s).as_ptr() as isize);
 }
@@ -981,7 +1031,7 @@ fn key(k: u16) -> bool {
         VK_RETURN if alt => {
             // Alt+Enter hands the line to the `_a` word.
             match engine(|x| x.named("_a", t.trim())) {
-                Some(s) => { set_text(e, ""); rest(); enqueue(s) }
+                Some(s) => { set_text(e, ""); rest(); enqueue(s, None) }
                 None => flash("Make a word called _a to use Alt+Enter"),
             }
         }
@@ -1031,7 +1081,22 @@ fn key(k: u16) -> bool {
     true
 }
 
+/// The edit control holds a line from the history that failed.
+fn shows_failure(edit: HWND) -> bool {
+    app(|a| a.history.failed_here().map(str::to_owned)).is_some_and(|line| text(edit) == line)
+}
+
 unsafe extern "system" fn edit_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    // Only what can change the line. Looking at it sends messages here too, which must not look again.
+    if !matches!(m, WM_KEYDOWN | WM_SYSKEYDOWN | WM_CHAR | WM_PASTE) { return edit_message(h, m, w, l) }
+    let was = shows_failure(h);
+    let r = edit_message(h, m, w, l);
+    // The control only repaints what it changed, and the color is for the whole line.
+    if was != shows_failure(h) { InvalidateRect(h, null(), 1); }
+    r
+}
+
+unsafe fn edit_message(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     match m {
         // Ctrl+V, Shift+Insert and the like. The control alone would stop at the first line break.
         WM_PASTE => { paste(); return 0 }

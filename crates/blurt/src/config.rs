@@ -47,6 +47,12 @@ impl Default for Config {
 }
 
 impl Config {
+    /// For a line that failed: a red that shows on the background.
+    pub fn failed_color(&self) -> u32 {
+        let [_, r, g, b] = self.background.to_be_bytes().map(u32::from);
+        if 299 * r + 587 * g + 114 * b < 128_000 { 0xFF6B6B } else { 0xB00020 }
+    }
+
     /// Reads `blurt.ini`, which older versions had. Comments start with a semicolon.
     pub fn parse(text: &str) -> Self {
         let mut c = Self::default();

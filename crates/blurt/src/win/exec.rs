@@ -14,7 +14,7 @@ impl Host for Real {
         if name.is_empty() || name.contains(['=', '\0']) { return None }
         std::env::var(name).ok()
     }
-    fn clipboard(&self) -> String { clipboard() }
+    fn clipboard(&self) -> String { clipboard_or_files() }
     fn exe_dir(&self) -> String { exe_dir().to_string_lossy().into_owned() }
 }
 

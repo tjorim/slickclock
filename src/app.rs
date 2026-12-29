@@ -468,6 +468,7 @@ fn wanted(what: Open) {
             show_settings(Some(settings::new_word(word)));
             asked(Ask::SaveSoon);
         }
+        Open::EditWord(word) => show_settings(Some(settings::edit_word(word))),
         Open::Calendar => act(MODEL.with_borrow_mut(Model::calendar)),
     }
 }

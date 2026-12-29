@@ -19,7 +19,8 @@ pub enum Action {
     Answer(String),
     Builtin(Builtin),
     /// If `typed` is set, the line matched no word: when opening fails, try `Engine::fallback` with it.
-    Open { target: String, params: String, dir: String, show: Show, admin: bool, typed: Option<String> },
+    /// `word` is the word that asked for this, if one did.
+    Open { target: String, params: String, dir: String, show: Show, admin: bool, typed: Option<String>, word: Option<Box<Word>> },
     Copy(String),
     CopyFile(String),
     System(System),
@@ -75,7 +76,7 @@ impl Engine<'_> {
         if let Some(steps) = self.named_at(name, args.trim(), admin, depth) { return steps }
 
         let open = |target: String, params: String| {
-            now(Action::Open { target, params, dir: String::new(), show: Show::Normal, admin, typed: Some(line.to_owned()) })
+            now(Action::Open { target, params, dir: String::new(), show: Show::Normal, admin, typed: Some(line.to_owned()), word: None })
         };
         if let Some(url) = self.as_url(line) { return open(url, String::new()) }
         let expanded = self.fill(line, None, false);
@@ -130,6 +131,7 @@ impl Engine<'_> {
                     show: w.show,
                     admin,
                     typed: None,
+                    word: Some(Box::new(w.clone())),
                 }
             }
         })
@@ -215,6 +217,11 @@ pub fn encode(s: &str) -> String {
     }).collect()
 }
 
+/// Files as one line of text, each in quotes, so that a path with spaces stays one argument.
+pub fn file_list(paths: &[String]) -> String {
+    paths.iter().map(|p| format!("\"{p}\"")).collect::<Vec<_>>().join(" ")
+}
+
 /// Program and arguments; the program may be in double quotes.
 pub fn split_command(s: &str) -> (String, String) {
     let s = s.trim();
@@ -292,6 +299,20 @@ mod tests {
     fn the_command_line_keeps_its_quotes() {
         assert_eq!(split_command(r#""C:\a b\blurt.exe"  np "c d.txt""#).1, r#"np "c d.txt""#);
         assert_eq!(split_command(r"C:\blurt.exe").1, "");
+    }
+    #[test]
+    fn copied_files_as_text() {
+        assert_eq!(file_list(&[r"C:\a b\c.txt".into(), r"C:\d".into()]), r#""C:\a b\c.txt" "C:\d""#);
+        assert_eq!(file_list(&[]), "");
+    }
+    #[test]
+    fn only_words_are_named_as_the_cause() {
+        let word = |lib: &str, line: &str| match run(lib, line).remove(0).action {
+            Action::Open { word, .. } => word.map(|w| w.name),
+            a => panic!("{a:?}"),
+        };
+        assert_eq!(word("[x]\nFilename=x.exe", "x"), Some("x".into()));
+        assert_eq!(word("", "x.exe"), None);
     }
     #[test]
     fn unknown_lines() {

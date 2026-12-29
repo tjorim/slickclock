@@ -191,6 +191,11 @@ pub fn new_word(word: Word) -> Place {
     })
 }
 
+/// Show a word that is there already, to change it.
+pub fn edit_word(word: Word) -> Place {
+    with(|s| s.edit(word))
+}
+
 /// The program or document that was picked for the word on the Words page.
 pub fn set_target(path: &str) {
     with(|s| s.draft.now.target = path.to_owned());
@@ -236,6 +241,14 @@ impl State {
     /// There is no word to show.
     fn blank(&self) -> bool {
         !self.new && self.draft.old().is_none() && self.draft.now == Word::default()
+    }
+
+    fn edit(&mut self, word: Word) -> Place {
+        self.flush();
+        self.find.clear();
+        self.draft = Draft::of(word);
+        (self.new, self.open, self.read) = (false, true, None);
+        Place { page: WORDS_PAGE, field: NAME }
     }
 
     fn add(&mut self, draft: Draft) -> Place {
@@ -1125,6 +1138,17 @@ mod tests {
         let after = files::options().unwrap();
         assert!(after.auto_hide && !after.notes && after.background == 0x010203);
         assert_eq!((after.hotkey, after.idle), (before.hotkey, before.idle));
+    }
+
+    #[test]
+    fn a_word_can_be_shown_to_change_it() {
+        let mut s = state("", TWO);
+        s.find = "calc".into();
+        let word = FILE.with_borrow(|w| w.iter().find(|w| w.name == "np").cloned()).unwrap();
+        assert_eq!(s.edit(word), Place { page: WORDS_PAGE, field: NAME });
+        again(&mut s);
+        assert!(s.list().open && s.list().text.is_empty());
+        assert_eq!(field(&s, NAME).0, "np");
     }
 
     #[test]
