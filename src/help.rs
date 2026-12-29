@@ -69,6 +69,7 @@ pub const TOPICS: [Topic; 18] = [
             ("", "Type a word in the command bar and press Enter. A word can open a program, a folder, a file or a web page."),
             ("", "Anything that is not one of your words is tried as a web address or a program."),
             ("", "Some words need input, such as what to search for. Type it after the word, or press Enter and the bar asks for it."),
+            ("", "If a word is one punctuation mark, such as ?, you can type the input straight after it: ?cats."),
         ],
     ),
     topic(

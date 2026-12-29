@@ -88,6 +88,12 @@ impl Engine<'_> {
             }
         }
         if let Some(steps) = self.named_at(name, args.trim(), admin, depth) { return steps }
+        // `?cats` runs the word `?` with `cats`, when nothing is called `?cats`.
+        if args.is_empty() {
+            if let Some((mark, rest)) = punctuation_word(line) {
+                if let Some(steps) = self.named_at(mark, rest.trim(), admin, depth) { return steps }
+            }
+        }
 
         let open = |target: String, params: String| {
             now(Action::Open { target, params, dir: String::new(), show: Show::Normal, admin, typed: Some(line.to_owned()), word: None })
@@ -201,6 +207,18 @@ impl Engine<'_> {
 }
 
 fn now(action: Action) -> Vec<Step> { vec![Step { wait: 0, action }] }
+
+/// A leading punctuation mark and the rest of the line, if that mark may name a word.
+fn punctuation_word(line: &str) -> Option<(&str, &str)> {
+    let mut chars = line.chars();
+    let c = chars.next()?;
+    if c.is_alphanumeric() || c.is_whitespace() || matches!(c, '=' | '\\' | '/' | '.' | '"' | '%' | '$' | '~') {
+        return None;
+    }
+    let n = c.len_utf8();
+    let rest = &line[n..];
+    (!rest.is_empty()).then_some((&line[..n], rest))
+}
 
 pub fn is_url(s: &str) -> bool {
     match s.split_once(':') {
@@ -345,6 +363,22 @@ mod tests {
         let e = Engine { words: &[], ..e };
         assert!(matches!(e.fallback("a b")[0].action, Action::Fail(_)));
     }
+    #[test]
+    fn punctuation_words_take_the_rest_without_a_space() {
+        let l = "[?]\nFilename=https://x/?q=$W$\n[?cats]\nFilename=other.exe";
+        assert_eq!(opened("[?]\nFilename=https://x/?q=$W$", "?cats"), ["0:https://x/?q=cats|"]);
+        assert_eq!(opened("[?]\nFilename=https://x/?q=$W$", "? cats"), ["0:https://x/?q=cats|"]);
+        assert_eq!(opened(l, "?cats"), ["0:other.exe|"]);
+        assert_eq!(opened("[?]\nFilename=https://x/?q=$W$", "=2*3"), ["Answer(\"=6\")"]);
+        assert_eq!(opened("[.]\nFilename=dot.exe", ".hidden"), ["0:.hidden|"]);
+        assert_eq!(opened("[?]\nFilename=q.exe", r"C:\x"), [r"0:C:\x|"]);
+        assert_eq!(opened("[?]\nFilename=q.exe", r"\foo"), [r"0:\foo|"]);
+        assert_eq!(opened("[?]\nFilename=q.exe", "/foo"), ["0:/foo|"]);
+        assert_eq!(opened("[?]\nFilename=q.exe", "\"C:\\a b\""), [r#"0:C:\a b|"#]);
+        assert_eq!(opened("[?]\nFilename=q.exe", "%temp%"), ["0:C:\\T|"]);
+        assert_eq!(opened("[!]\nFilename=bang.exe\nParams=$I$", "!now"), ["0:bang.exe|now"]);
+    }
+
     #[test]
     fn macros_and_builtins() {
         let act = |l: &str, t: &str| run(l, t).remove(0).action;
