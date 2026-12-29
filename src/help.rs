@@ -89,7 +89,7 @@ pub const TOPICS: [Topic; 18] = [
     topic(
         "Commands",
         &[
-            ("add", "Make a word."),
+            ("add", "Make a word. add np starts one named np."),
             ("setup", "Open the settings."),
             ("jot", "Open your notes."),
             ("help", "Open this page."),

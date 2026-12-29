@@ -595,6 +595,7 @@ fn perform(action: Action, from: Option<String>) {
             Ok(())
         }
         Action::Builtin(b) => { builtin(b); Ok(()) }
+        Action::Add(name) => { leave(Open::NewWord(Word { name, ..Default::default() })); Ok(()) }
         Action::Open { target, params, dir, show, admin, typed, word } => match (exec::open(&target, &params, &dir, show, admin), typed) {
             (Err(_), Some(line)) => {
                 // The whole line may be a path with spaces in it.
