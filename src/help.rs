@@ -145,6 +145,7 @@ pub const TOPICS: [Topic; 18] = [
             ("$SRPATH$", "The folder that SlickClock is in."),
             ("", "A word asks for input if it has $W$ or $I$. Two words with the same name both run."),
             ("", "The list on the Words page says which words share a name. Type same name in Find a word to see only those."),
+            ("Clone word", "On the Words page, makes a copy of the word without its name. Give the copy a name to save it."),
         ],
     ),
     topic(
@@ -277,6 +278,7 @@ mod tests {
         assert_eq!(matching("").len(), TOPICS.len());
         let found = |find: &str| matching(find).iter().map(|(at, facts)| (TOPICS[*at].title, facts.len())).collect::<Vec<_>>();
         assert_eq!(found(" clipBOARD "), [("Input in a word", 1)]);
+        assert_eq!(found("Clone word"), [("Input in a word", 1)]);
         assert_eq!(found("@multi"), [("Macros", 1)]);
         assert_eq!(found("special words"), [("Special words", 5)]);
         assert_eq!(found("%G"), [("Clock format", 1)]);

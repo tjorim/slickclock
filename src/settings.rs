@@ -71,6 +71,7 @@ const ALL_HELP: u16 = 128;
 const TEXT_ONLY: u16 = 129;
 const NOTES_FILE: u16 = 130;
 const USUAL_FILE: u16 = 131;
+const CLONE: u16 = 132;
 /// The first of the help topics.
 const TOPIC: u16 = 900;
 const LAST_TOPIC: u16 = TOPIC + TOPICS.len() as u16 - 1;
@@ -505,6 +506,7 @@ impl State {
             switch(set(ADMIN, "Run as administrator", "", Some('u')), w.admin),
             Row::Buttons(vec![
                 Setting { enabled: saved && self.on.bar, ..set(TRY, "Try it", "", Some('y')) },
+                Setting { enabled: saved, ..set(CLONE, "Clone word", "", None) },
                 Setting { enabled: saved, ..set(DELETE, "Delete word\u{2026}", "", Some('l')) },
             ]),
         ];
@@ -785,6 +787,13 @@ impl State {
                     }
                     BROWSE => Ask::Browse,
                     TRY => Ask::Line(name?),
+                    CLONE => {
+                        let mut copy = self.draft.now.clone();
+                        copy.name.clear();
+                        // Two words with one ID would confuse the next import.
+                        copy.extra.retain(|(k, _)| !k.eq_ignore_ascii_case("guid"));
+                        Ask::Go(self.add(Draft::new(copy)))
+                    }
                     DELETE => Ask::Delete(name?),
                     OPEN_NOTES => Ask::Line("jot".into()),
                     NOTES_FILE => Ask::MoveNotes { usual: false },
@@ -1157,6 +1166,24 @@ mod tests {
         });
         let pack = blurt::words::serialize(&FILE.with_borrow(Vec::clone));
         assert!(!blurt::words::parse(&pack)[0].admin);
+    }
+
+    #[test]
+    fn a_clone_is_a_new_word_without_the_name_or_id() {
+        let mut s = state("", "[g]\nFilename=https://x/?q=$W$\nGUID={1}\nNotes=Search\nBlurtAdmin=1");
+        s.changed(Change::Press { id: ITEM });
+        assert_eq!(s.changed(Change::Press { id: CLONE }), Some(Ask::Go(Place { page: WORDS_PAGE, field: NAME })));
+        again(&mut s);
+        assert_eq!((field(&s, NAME).0.as_str(), field(&s, TARGET).0.as_str(), field(&s, NOTE).0.as_str()), ("", "https://x/?q=$W$", "Search"));
+        assert!(matches!(find(&s, ADMIN), Row::Switch { on: true, .. }));
+        typed(&mut s, NAME, "web");
+        typed(&mut s, NOTE, "Look up");
+        assert!(s.flush());
+        FILE.with_borrow(|w| {
+            assert_eq!(w.len(), 2);
+            assert_eq!((w[0].name.as_str(), w[0].notes.as_str(), w[0].guid()), ("g", "Search", Some("{1}")));
+            assert_eq!((w[1].name.as_str(), w[1].notes.as_str(), w[1].guid(), w[1].admin), ("web", "Look up", None, true));
+        });
     }
 
     #[test]
