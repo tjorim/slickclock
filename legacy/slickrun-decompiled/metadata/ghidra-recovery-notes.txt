@@ -1,0 +1,27 @@
+Ghidra 12.2 + DelphiReSym recovery of sr.exe 4.6.1.0
+
+DelphiReSym pass 2:
+  functions: 19116
+  VMTs: 735 (100% of found VMTs named)
+  named functions: 5366 (28.07%)
+  parameter sets: 4886 (25.56%)
+
+App-region functions exported (0x0075C000-0x00792000): 693
+
+DelphiReSym VT_CREATION emitted VT_* types that broke the decompiler
+("Field GetStyleName does not fit in structure VT_TControl"). Those types
+were removed before the C export.
+
+Procedural helpers without RTTI names:
+  0x0075C140  load settings, SlickRun.chf, SlickRun.srl
+  0x0075CA00  save library + history
+  0x00781F30  command-bar KeyDown router
+  0x00780750  command-bar KeyPress / autocomplete kickoff
+  0x00783A80  start AutoThread.TAutoThread
+  0x00783D90  split target and args
+  0x007845C0  builtin commands add,corner,help,hide,jot,quit,savepos,setup
+  0x00785200  comma-wrapped alias match
+  0x00785D20  command dispatch
+  0x00783010  ShellExecuteW wrapper
+  0x0077FCE0  history older (VK_DOWN)
+  0x00780270  history newer (VK_UP)

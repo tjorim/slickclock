@@ -1,0 +1,53 @@
+[INFO] [1/8] Starting to scan for candidate VMTs & performing sanity checks...
+[INFO] [1/8] Processed 3% addresses in .text section.
+[INFO] [1/8] Processed 5% addresses in .text section.
+[INFO] [1/8] Processed 8% addresses in .text section.
+[INFO] [1/8] Processed 11% addresses in .text section.
+[INFO] [1/8] Processed 13% addresses in .text section.
+[INFO] [1/8] Processed 16% addresses in .text section.
+[INFO] [1/8] Processed 18% addresses in .text section.
+[INFO] [1/8] Processed 21% addresses in .text section.
+[INFO] [1/8] Processed 24% addresses in .text section.
+[INFO] [1/8] Processed 26% addresses in .text section.
+[INFO] [1/8] Processed 29% addresses in .text section.
+[INFO] [1/8] Processed 32% addresses in .text section.
+[INFO] [1/8] Processed 34% addresses in .text section.
+[INFO] [1/8] Processed 37% addresses in .text section.
+[INFO] [1/8] Processed 40% addresses in .text section.
+[INFO] [1/8] Processed 42% addresses in .text section.
+[INFO] [1/8] Processed 45% addresses in .text section.
+[INFO] [1/8] Processed 47% addresses in .text section.
+[INFO] [1/8] Processed 50% addresses in .text section.
+[INFO] [1/8] Processed 53% addresses in .text section.
+[INFO] [1/8] Processed 55% addresses in .text section.
+[INFO] [1/8] Processed 58% addresses in .text section.
+[INFO] [1/8] Processed 61% addresses in .text section.
+[INFO] [1/8] Processed 63% addresses in .text section.
+[INFO] [1/8] Processed 66% addresses in .text section.
+[INFO] [1/8] Processed 68% addresses in .text section.
+[INFO] [1/8] Processed 71% addresses in .text section.
+[INFO] [1/8] Processed 74% addresses in .text section.
+[INFO] [1/8] Processed 76% addresses in .text section.
+[INFO] [1/8] Processed 79% addresses in .text section.
+[INFO] [1/8] Processed 82% addresses in .text section.
+[INFO] [1/8] Processed 84% addresses in .text section.
+[INFO] [1/8] Processed 87% addresses in .text section.
+[INFO] [1/8] Processed 90% addresses in .text section.
+[INFO] [1/8] Processed 92% addresses in .text section.
+[INFO] [1/8] Processed 95% addresses in .text section.
+[INFO] [1/8] Processed 97% addresses in .text section.
+[INFO] [2/8] Grabbing the MDT of every found VMT...
+[INFO] [3/8] Grabbing the RTTI_Class of every found VMT...
+[INFO] [4/8] Grabbing the MethodEntries of every found MDT...
+[INFO] [5/8] Extracting information of all MethodEntries of every found MDT...
+[INFO] [6/8] Extracting the RTTI namespaces for every VMT/MDT...
+[INFO] [7/8] Reconstructing all symbol names...
+[INFO] [8/8] Statistics: Pre-execution number of functions: 19116
+[INFO] [8/8] Statistics: Post-execution number of functions: 19116
+[INFO] [8/8] Statistics: Number of VMTs found: 735
+[INFO] [8/8] Statistics: Number of symbol recovered VMTs: 735, yielding 100.00% of all found VMTs.
+[INFO] [8/8] Statistics: Number of symbol recovered functions: 5366, yielding 28.07% of all functions; or 28.07% when using pre-execution function count.
+[INFO] [8/8] Statistics: Number of applied FQNs: 5366, yielding 28.07% of all functions; or 28.07% when using pre-execution function count.
+[INFO] [8/8] Statistics: Number of applied return types: 5366, yielding 28.07% of all functions; or 28.07% when using pre-execution function count.
+[INFO] [8/8] Statistics: Number of applied parameter sets: 4886, yielding 25.56% of all functions; or 25.56% when using pre-execution function count.
+[INFO] [8/8] Finished.

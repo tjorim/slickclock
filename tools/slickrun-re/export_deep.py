@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Second-pass export: symbols, core disasm, pas-recovered stubs for procedural units."""
+"""Second-pass export: symbols and core disasm for recovered SlickRun helpers.
+
+Does not overwrite pas-recovered/*.pas. Those files are decompiler-assisted
+reconstructions checked in beside ghidra-c/.
+"""
 
 from __future__ import annotations
 
@@ -8,22 +12,40 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Inferred names before DelphiReSym; RVAs are image VAs (PE base 0x400000).
+# RVAs are image VAs (PE base 0x400000). Names follow DelphiReSym / Ghidra C.
 RECOVERED_TARGETS: list[tuple[str, int, str]] = [
-    ("run1_TMain_UpdateFlashState", 0x0078FE50, "run1"),
-    ("run1_TMain_ExecuteFromMagicWord", 0x0078FEB0, "SR"),
-    ("run1_TMain_CmdKeyDownRouter", 0x00781F30, "SR"),
-    ("run1_TMain_ReadCmdEditorText", 0x00784340, "run1"),
-    ("run1_TMain_AutoCompleteSuggest", 0x0073AE10, "SR"),
-    ("run1_TMain_AutoCompleteHide", 0x00734230, "SR"),
-    ("run1_TMain_ValidateStartMode", 0x00732B30, "Shell"),
-    ("uCommon_StringSameText", 0x005D7DC0, "uCommon"),
-    ("uCommon_GetEditorTextRef", 0x005D7D50, "uCommon"),
-    ("Shell_LogFailure", 0x00765880, "Shell"),
-    ("ShortcutList_TMagicWordList_VirtNotify", 0x004FC950, "ShortcutList"),
-    ("ShortcutList_TMagicWordList_VirtGetItem", 0x005B1FB0, "ShortcutList"),
-    ("ShortcutList_TMagicWordList_VirtAdd", 0x004FC670, "ShortcutList"),
-    ("ShortcutList_TMagicWordList_VirtRemove", 0x004FC740, "ShortcutList"),
+    ("uCommon_GetControlText", 0x005D7D50, "uCommon"),
+    ("uCommon_SetControlTextIfChanged", 0x005D7DC0, "uCommon"),
+    ("Settings_LoadLibraryAndSettings", 0x0075C140, "Settings"),
+    ("Settings_SaveLibraryAndSettings", 0x0075CA00, "Settings"),
+    ("SR_HistoryOlder", 0x0077FCE0, "SR"),
+    ("SR_HistoryNewer", 0x00780270, "SR"),
+    ("SR_CmdKeyPressRouter", 0x00780750, "SR"),
+    ("SR_UnquoteIniValue", 0x0077EAE0, "SR"),
+    ("run1_TMain_CmdKeyDownRouter", 0x00781F30, "run1"),
+    ("Shell_LaunchTarget", 0x00783010, "Shell"),
+    ("SR_StartAutocomplete", 0x00783A80, "SR"),
+    ("SR_ParseCommandLine", 0x00783D90, "SR"),
+    ("run1_TMain_ReadCmdEditorPrefix", 0x00784340, "run1"),
+    ("uCommon_ExpandSlickRunPath", 0x00784450, "uCommon"),
+    ("SR_TryBuiltinCommand", 0x007845C0, "SR"),
+    ("SR_AliasListContains", 0x00785200, "SR"),
+    ("SR_ExecuteCommand", 0x00785D20, "SR"),
+    ("ShortcutList_TMagicWordList_Destroy", 0x00788830, "ShortcutList"),
+    ("ShortcutList_NewMagicWordGUID", 0x00788880, "ShortcutList"),
+    ("ShortcutList_CompareMagicWordAliases", 0x007888E0, "ShortcutList"),
+    ("ShortcutList_TMagicWordList_Exists", 0x00788900, "ShortcutList"),
+    ("ShortcutList_TMagicWordList_Sort", 0x00788A30, "ShortcutList"),
+    ("ShortcutList_CreateMagicWord", 0x00788A50, "ShortcutList"),
+    ("ShortcutList_TMagicWordList_LoadFromFile", 0x00788B80, "ShortcutList"),
+    ("ShortcutList_TMagicWordList_SaveToFile", 0x00789610, "ShortcutList"),
+    ("ShortcutList_TMagicWordList_ImportLegacyDAT", 0x00789CD0, "ShortcutList"),
+    ("ShortcutList_TMagicWordList_GetMagicWord", 0x00789E90, "ShortcutList"),
+    ("ShortcutList_TMagicWordList_Add", 0x00789F10, "ShortcutList"),
+    ("run1_TMain_FormCreate", 0x0078D130, "run1"),
+    ("run1_TMain_e_CmdKeyPress", 0x0078D900, "run1"),
+    ("run1_TMain_e_CmdKeyDown", 0x0078D950, "run1"),
+    ("run1_TMain_DropParse", 0x0078FEB0, "run1"),
 ]
 
 KEYWORDS = (
@@ -86,165 +108,27 @@ def disassemble_at(objdump: Path, exe: Path, va: int, out: Path, label: str, lin
     out.write_text(f"; {label} @ 0x{va:08x}\n" + body, encoding="utf-8")
 
 
-def write_pas_recovered(out_dir: Path) -> None:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    files = {
-        "ShortcutList.pas": '''{ Recovered pseudocode — see disasm/core and DelphiReSym for bodies. }
-unit ShortcutList;
-
-interface
-
-uses
-  System.Classes, System.SysUtils;
-
-type
-  { RTTI instance layout from undelphi — maps to .qrs [section] fields Filename/Path/Params/Notes/GUID/StartMode }
-  TMagicWord = class
-    MagicWord: string;       // alias list (comma-separated), +0x8
-    ExeName: string;         // Filename=
-    Path: string;
-    Params: string;
-    Notes: string;
-    GUID: string;
-    StartMode: Integer;
-    RunAsAdmin: Boolean;
-    RunAsAny: Boolean;
-    Disable32BitRedir: Boolean;
-    UseCount: Integer;
-  end;
-
-  TMagicWordList = class(TObjectList)
-    { Virtual_0 @ 0x004FC950, Virtual_1 @ 0x005B1FB0, Virtual_2 @ 0x004FC670, Virtual_3 @ 0x004FC740 }
-    function GetMagicWord(const Lookup: string): TMagicWord;
-    procedure LoadFromFile(const Path: string);
-    procedure SaveToFile(const Path: string);
-    procedure RemoveDuplicateMagicWords;
-    function CreateMagicWordFromFile(const Path, Alias: string): TMagicWord;
-  end;
-
-implementation
-
-function TMagicWordList.GetMagicWord(const Lookup: string): TMagicWord;
-begin
-  { Scan FList; compare Lookup to each MagicWord alias case-insensitively (LimitCaseFolding setting). }
-end;
-
-procedure TMagicWordList.LoadFromFile(const Path: string);
-begin
-  { Plain-text INI-style .qrs — same shape Blurt imports in crates/blurt/src/words.rs (not encrypted). }
-end;
-
-procedure TMagicWordList.SaveToFile(const Path: string);
-begin
-  { Emit [alias,alias] sections with Filename=/Path=/Params=/Notes=/GUID=/StartMode= lines. }
-end;
-
-end.
-''',
-        "Shell.pas": '''{ Recovered pseudocode — launch path from TMain.ExecuteFromMagicWord. }
-unit Shell;
-
-interface
-
-uses
-  ShortcutList;
-
-procedure DoFileExecute(const Word: TMagicWord; const UserInput: string);
-function ValidateStartMode(Mode: Integer): Boolean;
-
-implementation
-
-function ValidateStartMode(Mode: Integer): Boolean;
-begin
-  { RVA 0x00732B30 — rejects unknown TShowWindow values before ShellExecute. }
-  Result := (Mode >= 0) and (Mode <= $12);
-end;
-
-procedure DoFileExecute(const Word: TMagicWord; const UserInput: string);
-var
-  Target, Params, WorkDir: string;
-begin
-  { Expand $W$ / $I$ from UserInput; map @calendar@ and other builtins; honor Disable32BitRedir + RunAsAdmin. }
-  { Calls ShellExecuteW (import) with computed ShowWindow from StartMode. }
-end;
-
-end.
-''',
-        "uCommon.pas": '''{ Recovered pseudocode — small helpers referenced from run1. }
-unit uCommon;
-
-interface
-
-function StringSameText(const A, B: string): Boolean;
-procedure GetEditorTextRef(Edit: TObject; out Text: string);
-
-implementation
-
-function StringSameText(const A, B: string): Boolean;
-begin
-  { RVA 0x005D7DC0 — Unicode same-text compare used when matching MagicWord aliases. }
-  Result := SameText(A, B);
-end;
-
-procedure GetEditorTextRef(Edit: TObject; out Text: string);
-begin
-  { RVA 0x005D7D50 — fetches TCustomEdit buffer for command bar text. }
-end;
-
-end.
-''',
-        "SR.pas": '''{ Recovered pseudocode — program / command-bar orchestration (unit SR in PACKAGEINFO). }
-unit SR;
-
-interface
-
-uses
-  Vcl.Forms, ShortcutList;
-
-procedure DoSuggestExecute(Main: TForm);
-procedure DoSuggestHide(Main: TForm);
-procedure CmdKeyDownRouter(Edit: TObject; Key: Word);
-procedure ExecuteFromMagicWord(Main: TForm; const CmdLine: string; const Word: TMagicWord; ShowFlags: Integer);
-
-implementation
-
-procedure DoSuggestExecute(Main: TForm);
-begin
-  { RVA 0x0073AE10 — if autocomplete enabled, populate suggest list from TMagicWordList. }
-end;
-
-procedure DoSuggestHide(Main: TForm);
-begin
-  { RVA 0x00734230 — teardown suggest UI. }
-end;
-
-procedure CmdKeyDownRouter(Edit: TObject; Key: Word);
-begin
-  { RVA 0x00781F30 — Tab / arrows / Ctrl+Space; calls ReadCmdEditorText then list matching words. }
-end;
-
-procedure ExecuteFromMagicWord(Main: TForm; const CmdLine: string; const Word: TMagicWord; ShowFlags: Integer);
-begin
-  { RVA 0x0078FEB0 — parse CmdLine into filename/params; delegate builtins; else Shell.DoFileExecute. }
-end;
-
-end.
-''',
-    }
-    for name, body in files.items():
-        (out_dir / name).write_text(body, encoding="utf-8")
+def find_objdump(repo: Path) -> Path | None:
+    candidates = [
+        Path(r"C:\agent\winlibs\mingw64\bin\objdump.exe"),
+        repo / "tools" / "winlibs" / "mingw64" / "bin" / "objdump.exe",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
 
 
 def main() -> int:
     repo = Path(__file__).resolve().parents[2]
     exe = repo / "tools" / "slickrun-original" / "extracted" / "sr.exe"
     out = repo / "legacy" / "slickrun-decompiled"
-    objdump = Path(r"C:\agent\winlibs\mingw64\bin\objdump.exe")
+    objdump = find_objdump(repo)
     if not exe.is_file():
         print(f"Missing {exe}", file=sys.stderr)
         return 1
-    if not objdump.is_file():
-        print(f"Missing {objdump}", file=sys.stderr)
+    if objdump is None:
+        print("Missing objdump.exe", file=sys.stderr)
         return 1
 
     strings = extract_shortstrings(exe.read_bytes())
@@ -257,17 +141,18 @@ def main() -> int:
 
     targets = meta / "recovered-targets.txt"
     targets.write_text(
-        "\n".join(f"0x{va:08x}\t{unit}\t{name}" for name, va, unit in RECOVERED_TARGETS),
+        "\n".join(f"0x{va:08x}\t{unit}\t{name}" for name, va, unit in RECOVERED_TARGETS) + "\n",
         encoding="utf-8",
     )
 
     core = out / "disasm" / "core"
     core.mkdir(parents=True, exist_ok=True)
+    for old in core.glob("*.asm"):
+        old.unlink()
     for name, va, _unit in RECOVERED_TARGETS:
         disassemble_at(objdump, exe, va, core / f"{va:08x}_{name}.asm", name)
 
-    write_pas_recovered(out / "pas-recovered")
-    print(f"Deep export wrote metadata, {len(RECOVERED_TARGETS)} core disasm files, pas-recovered/")
+    print(f"Deep export wrote metadata and {len(RECOVERED_TARGETS)} core disasm files")
     return 0
 
 

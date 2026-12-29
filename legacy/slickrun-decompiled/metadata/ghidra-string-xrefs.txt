@@ -1,0 +1,14 @@
+Filename	u"GetThemeFilename"	from=0x005ba699	func=0x005ba350	FUN_005ba350
+MagicWords	u"Start Loading MagicWords"	from=0x0075c464	func=0x0075c140	FUN_0075c140
+MagicWords	u"Cannot load default MagicWords."	from=0x0075c50e	func=0x0075c140	FUN_0075c140
+MagicWords	u"Starting with default MagicWords."	from=0x0075c51c	func=0x0075c140	FUN_0075c140
+MagicWords	u"Done Loading MagicWords"	from=0x0075c552	func=0x0075c140	FUN_0075c140
+MagicWords	u"SlickRun::SaveSettings:WroteMagicWords"	from=0x0075ca94	func=0x0075ca00	FUN_0075ca00
+Filename	u"SlickRun: GetModuleFilenameEx failed; try QueryFullProc"	from=0x00776c64	func=0x00776ba0	FUN_00776ba0
+@calendar@	u"@calendar@"	from=0x007866ce	func=0x00785d20	FUN_00785d20
+Filename	u"Filename"	from=0x00788e7f	func=0x00788b80	ShortcutList::TMagicWordList::LoadFromFile
+StartMode	u"StartMode"	from=0x007890fb	func=0x00788b80	ShortcutList::TMagicWordList::LoadFromFile
+Filename	u"Filename=\""	from=0x0078980e	func=0x00789610	ShortcutList::TMagicWordList::SaveToFile
+StartMode	u"StartMode="	from=0x0078998f	func=0x00789610	ShortcutList::TMagicWordList::SaveToFile
+Filename	u"JotFilename"	from=0x0078d241	func=0x0078d130	FUN_0078d130
+Filename	u"JotFilename"	from=0x0078d258	func=0x0078d130	FUN_0078d130

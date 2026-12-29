@@ -1,28 +1,38 @@
-{ Recovered pseudocode — launch path from TMain.ExecuteFromMagicWord. }
+{ Recovered launch path. FUN_00783010 is the ShellExecuteW wrapper used after
+  a MagicWord match. StartMode is passed through as the Win32 nShowCmd. }
 unit Shell;
 
 interface
 
-uses
-  ShortcutList;
-
-procedure DoFileExecute(const Word: TMagicWord; const UserInput: string);
-function ValidateStartMode(Mode: Integer): Boolean;
+function LaunchTarget(const Filename, Params, Directory: string; ShowCmd: Integer;
+  RunAs, RunAsAny: Boolean): NativeUInt;                             // 0x00783010
 
 implementation
 
-function ValidateStartMode(Mode: Integer): Boolean;
-begin
-  { RVA 0x00732B30 — rejects unknown TShowWindow values before ShellExecute. }
-  Result := (Mode >= 0) and (Mode <= $12);
-end;
+uses
+  Winapi.Windows, Winapi.ShellAPI, Vcl.Forms, uCommon;
 
-procedure DoFileExecute(const Word: TMagicWord; const UserInput: string);
+function LaunchTarget(const Filename, Params, Directory: string; ShowCmd: Integer;
+  RunAs, RunAsAny: Boolean): NativeUInt;
 var
-  Target, Params, WorkDir: string;
+  Operation: string;
+  FileName, Arguments, Dir: string;
+  Owner: HWND;
 begin
-  { Expand $W$ / $I$ from UserInput; map @calendar@ and other builtins; honor Disable32BitRedir + RunAsAdmin. }
-  { Calls ShellExecuteW (import) with computed ShowWindow from StartMode. }
+  FileName := ExpandSlickRunPath(Filename);
+  Arguments := ExpandSlickRunPath(Params);
+  Dir := ExpandSlickRunPath(Directory);
+  Owner := 0;
+  if Application.MainForm <> nil then
+    Owner := Application.MainForm.Handle;
+  { Settings counter at TSlickRunSettings+0xAC is incremented here. }
+  Operation := '';
+  if RunAsAny then
+    Operation := 'runasuser'
+  else if RunAs then
+    Operation := 'runas';
+  Result := ShellExecuteW(Owner, PChar(Operation), PChar(FileName), PChar(Arguments),
+    PChar(Dir), ShowCmd);
 end;
 
 end.
