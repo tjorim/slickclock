@@ -48,7 +48,7 @@ Blurt's own windows go, one round at a time.
 
 Modelled on Worktime's. It comes after the settings window, because it shows the same controls one page at a time.
 
-- [ ] Five pages: welcome, taskbar clock, command bar, notes, finish
+- [ ] Five pages: welcome, taskbar clock, command bar, also nice to know, finish
 - [ ] The clock page builds the format from questions: time, date, day name, week number. The preview follows,
       and nobody has to know codes. "Write it myself" shows them.
 - [ ] It starts with the week shown: "Time + ISO week date + date". Weeks are what most people want it for.
@@ -63,9 +63,13 @@ Modelled on Worktime's. It comes after the settings window, because it shows the
       have an ISO week date and none is a plain time and date.
 - [ ] Each page says what the part is for, has its switch and one or two choices, and says where to change it later
 - [ ] The command bar page offers to import words if it finds a SlickRun library
+- [ ] "Show the time and CPU" starts off when the clock is on, since the clock already shows the time
+- [ ] "Also nice to know" is an overview of small features, only for the parts that are on: second time zone, full
+      date, copying a date, calculator, dropping on the bar, countdown, words that do more. Notes is one of them,
+      with a switch that is off for new users. Whoever has notes or used Blurt keeps it on.
 - [ ] The finish page offers to start SlickClock at sign-in, and shows where the tray icon is
 - [ ] Each page says in one line what else Settings has. The finish page links straight to pages of Settings:
-      Clock, Position, Calendar, Words and Help. A link saves the choices and closes the wizard first.
+      Clock, Position, Words and Help, for the parts that are on. A link saves the choices and closes the wizard first.
 - [ ] Back on every page, and a fixed "Step 2 of 5"
 - [ ] "Maybe later" asks again at the next start. A start at sign-in never opens it.
 - [ ] It starts from the settings that ElevenClock-rs and older versions already have
