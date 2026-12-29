@@ -69,6 +69,8 @@ const EXPORT: u16 = 126;
 const BROWSE: u16 = 127;
 const ALL_HELP: u16 = 128;
 const TEXT_ONLY: u16 = 129;
+const NOTES_FILE: u16 = 130;
+const USUAL_FILE: u16 = 131;
 /// The first of the help topics.
 const TOPIC: u16 = 900;
 const LAST_TOPIC: u16 = TOPIC + TOPICS.len() as u16 - 1;
@@ -97,6 +99,8 @@ pub enum Ask {
     Browse,
     /// Ask whether the word with this name may go, and then call `delete`.
     Delete(String),
+    /// Have the bar ask where to keep the notes, or without asking put them in the usual place again.
+    MoveNotes { usual: bool },
     /// Remember that the welcome guide is done.
     Welcomed,
 }
@@ -507,14 +511,28 @@ impl State {
         } else {
             "A notepad that saves as you type. It needs the command bar, which is off."
         };
-        vec![
+        let on = bar && o.jot;
+        let usual = o.notes_file.is_empty();
+        let place = if usual { "On this computer. Choose a file in a synced folder to have them on your other computers too." } else { &o.notes_file };
+        let mut rows = vec![
             switch(Setting { enabled: bar, ..set(JOT, "Notes", hint, Some('n')) }, o.jot),
-            self.hotkey(JOT_KEY, "Hotkey", "Such as Win+J or Ctrl+Alt+N.", "jot_hotkey", &o.jot_hotkey, bar && o.jot),
+            self.hotkey(JOT_KEY, "Hotkey", "Such as Win+J or Ctrl+Alt+N.", "jot_hotkey", &o.jot_hotkey, on),
             Row::Button {
-                of: Setting { enabled: bar && o.jot, ..set(OPEN_JOT, "Your notes", "", Some('o')) },
+                of: Setting { enabled: on, ..set(OPEN_JOT, "Your notes", "", Some('o')) },
                 label: "Open\u{2026}".into(),
             },
-        ]
+            Row::Button {
+                of: Setting { enabled: on, ..set(NOTES_FILE, "Where they are kept", place, Some('s')) },
+                label: "Choose\u{2026}".into(),
+            },
+        ];
+        if !usual {
+            rows.push(Row::Button {
+                of: Setting { enabled: on, ..set(USUAL_FILE, "Only on this computer", "Bring your notes back to this computer. The file above stays.", Some('m')) },
+                label: "Move back".into(),
+            });
+        }
+        rows
     }
 
     /// The welcome guide. Its rows are those of the pages, with fewer words.
@@ -752,6 +770,8 @@ impl State {
                     TRY => Ask::Line(name?),
                     DELETE => Ask::Delete(name?),
                     OPEN_JOT => Ask::Line("jot".into()),
+                    NOTES_FILE => Ask::MoveNotes { usual: false },
+                    USUAL_FILE => Ask::MoveNotes { usual: true },
                     IMPORT => Ask::Line("import".into()),
                     EXPORT => Ask::Line("export".into()),
                     _ => return None,
@@ -1169,6 +1189,19 @@ mod tests {
         assert!(s.flush());
         again(&mut s);
         assert_eq!(s.list().note, "3 words");
+    }
+
+    #[test]
+    fn notes_can_be_kept_elsewhere() {
+        let mut s = state("", "");
+        let buttons = |s: &State| s.notes_page().iter().filter_map(|r| if let Row::Button { of, .. } = r { Some((of.id, of.hint.clone())) } else { None }).collect::<Vec<_>>();
+        assert_eq!(buttons(&s).len(), 2);
+        assert_eq!(s.changed(Change::Press { id: NOTES_FILE }), Some(Ask::MoveNotes { usual: false }));
+        files::set_option("notes_file", "D:\\Sync\\notes.txt").unwrap();
+        again(&mut s);
+        assert_eq!(buttons(&s)[1], (NOTES_FILE, "D:\\Sync\\notes.txt".into()));
+        assert_eq!(buttons(&s)[2].0, USUAL_FILE);
+        assert_eq!(s.changed(Change::Press { id: USUAL_FILE }), Some(Ask::MoveNotes { usual: true }));
     }
 
     #[test]

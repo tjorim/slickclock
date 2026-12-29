@@ -8,6 +8,8 @@ pub struct Config {
     pub hotkey: String,
     pub jot: bool,
     pub jot_hotkey: String,
+    /// Where the notes are. Empty for the usual file.
+    pub notes_file: String,
     pub font: String,
     pub font_size: i32,
     #[serde(with = "hex")]
@@ -33,7 +35,7 @@ impl Default for Config {
     fn default() -> Self {
         let endings = ".com,.net,.org,.edu,.gov,.io,.co,.dev,.app,.ai,.ly,.ms,.de,.uk,.nl,.eu,.fr,.jp";
         Config {
-            hotkey: "Win+Q".into(), jot: true, jot_hotkey: "Win+J".into(), font: "Segoe UI".into(), font_size: 13, background: 0x1D2A2E,
+            hotkey: "Win+Q".into(), jot: true, jot_hotkey: "Win+J".into(), notes_file: String::new(), font: "Segoe UI".into(), font_size: 13, background: 0x1D2A2E,
             text: 0xF3EEE3, accent: 0xFF7A59, opacity: 100, idle_opacity: 85, idle: "{time}   {date}   cpu {cpu}   mem {mem}".into(),
             text_only: false, auto_hide: false, stay_on_top: true, locked: false, chase_cursor: false,
             web_extensions: endings.split(',').map(str::to_owned).collect(), suggest: Sources::ALL,
@@ -56,6 +58,7 @@ impl Config {
             "hotkey" => self.hotkey = v.into(),
             "jot" => self.jot = on(),
             "jot_hotkey" => self.jot_hotkey = v.into(),
+            "notes_file" => self.notes_file = v.into(),
             "font" => self.font = v.into(),
             "font_size" => self.font_size = v.parse().unwrap_or(self.font_size),
             "background" => self.background = color(v).unwrap_or(self.background),

@@ -493,6 +493,7 @@ fn asked(ask: Ask) {
             }
         }
         Ask::Go(place) => show_settings(Some(place)),
+        Ask::MoveNotes { usual } => bar::move_notes(settings_window(), usual),
         Ask::Browse => {
             if let Some(path) = bar::pick_target(settings_window()) {
                 settings::set_target(&path.to_string_lossy());

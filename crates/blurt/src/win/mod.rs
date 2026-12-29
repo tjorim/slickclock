@@ -5,7 +5,7 @@ mod exec;
 mod jot;
 mod util;
 
-use crate::{complete, config::{self, Config}, engine::*, history::History, idle, store::{read, write, Place, Store}, words::{self, Word}};
+use crate::{complete, config::{self, Config}, engine::*, history::History, idle, store::{read, same_text, write, Place, Store, Take}, words::{self, Word}};
 use std::{cell::{Cell, RefCell}, collections::VecDeque, path::PathBuf, ptr::{null, null_mut}, sync::atomic::{AtomicBool, Ordering}, time::{Duration, Instant}};
 use util::*;
 use windows_sys::Win32::{
@@ -59,6 +59,7 @@ fn words() -> Vec<Word> { app(|a| a.words.clone()) }
 const WAKE: u32 = WM_APP + 2;
 const MAIL: u32 = WM_APP + 3;
 const RELOAD: u32 = WM_APP + 4;
+const MOVE_NOTES: u32 = WM_APP + 5;
 /// The bar's window class, for programs that need to find it.
 pub const BAR_CLASS: &str = "BlurtBar";
 /// Marks a WM_COPYDATA message as a command line from another thread.
@@ -180,6 +181,13 @@ pub enum Open {
 
 /// Let someone pick a program or document for a word. `owner` cannot be used meanwhile.
 pub fn pick_target(owner: HWND) -> Option<PathBuf> { pick_file(owner, "All files|*.*", None, None) }
+
+/// Have the open bar ask where to keep the notes, or put them in the usual place again. `owner` cannot be used while
+/// it asks something.
+pub fn move_notes(owner: HWND, usual: bool) {
+    let bar = other_bar();
+    if !bar.is_null() { unsafe { PostMessageW(bar, MOVE_NOTES, usual as usize, owner as isize); } }
+}
 
 /// How a run came to its end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -688,14 +696,17 @@ fn ask_clash(owner: HWND, names: &[String]) -> Option<words::Keep> {
     let n = names.len();
     let mut list = names.iter().take(12).map(String::as_str).collect::<Vec<_>>().join("\n");
     if n > 12 { list += &format!("\n...and {} more", n - 12) }
-    let title = wide("Import words");
-    let head = wide(&if n == 1 { "1 imported word clashes with yours".into() } else { format!("{n} imported words clash with yours") });
-    let body = wide(&format!("They share a name, or are another version of a word you have:\n\n{list}"));
-    let labels = [
-        "Keep mine\nAdd only the words that do not clash.",
-        "Use the imported ones\nThey take over those names. Your other names for a word stay.",
-        "Keep both\nTyping a shared name will run both words.",
-    ].map(wide);
+    let head = if n == 1 { "1 imported word clashes with yours".into() } else { format!("{n} imported words clash with yours") };
+    question(owner, "Import words", &head, &format!("They share a name, or are another version of a word you have:\n\n{list}"), &[
+        ("Keep mine\nAdd only the words that do not clash.", words::Keep::Mine),
+        ("Use the imported ones\nThey take over those names. Your other names for a word stay.", words::Keep::Theirs),
+        ("Keep both\nTyping a shared name will run both words.", words::Keep::Both),
+    ])
+}
+/// Ask a question with answers that need explaining: each has a title, and below it what it does.
+fn question<T: Copy>(owner: HWND, title: &str, head: &str, body: &str, answers: &[(&str, T)]) -> Option<T> {
+    let (title, head, body) = (wide(title), wide(head), wide(body));
+    let labels: Vec<_> = answers.iter().map(|a| wide(a.0)).collect();
     let buttons: Vec<TASKDIALOG_BUTTON> = labels.iter().enumerate().map(|(i, l)| TASKDIALOG_BUTTON { nButtonID: 101 + i as i32, pszButtonText: l.as_ptr() }).collect();
     unsafe {
         let mut c: TASKDIALOGCONFIG = std::mem::zeroed();
@@ -710,11 +721,40 @@ fn ask_clash(owner: HWND, names: &[String]) -> Option<words::Keep> {
         c.pButtons = buttons.as_ptr();
         c.nDefaultButton = 101;
         let mut pick = 0;
-        if TaskDialogIndirect(&c, &mut pick, null_mut(), null_mut()) < 0 {
-            complain(owner, "The question about clashing words could not be shown, so nothing was imported.");
-        }
-        match pick { 101 => Some(words::Keep::Mine), 102 => Some(words::Keep::Theirs), 103 => Some(words::Keep::Both), _ => None }
+        if TaskDialogIndirect(&c, &mut pick, null_mut(), null_mut()) < 0 { complain(owner, "A question could not be shown, so nothing was changed.") }
+        answers.get(usize::try_from(pick - 101).ok()?).map(|a| a.1)
     }
+}
+/// Keep the notes in a file that someone picks, or in the usual one again.
+fn move_notes_now(owner: HWND, usual: bool) {
+    let s = store();
+    let to = if usual { s.usual_notes_file() } else {
+        match pick_place(owner, "Text files|*.txt", "notes.txt", "Where to keep your notes") { Some(p) => p, None => return }
+    };
+    let failed = |e| complain(owner, &format!("Your notes stay where they are.\n{e}"));
+    let (to, there) = match s.look_at(&to) { Ok(found) => found, Err(e) => return failed(e) };
+    if s.notes_file().is_ok_and(|now| now == to) { return }
+    let take = match s.notes() {
+        Err(e) => {
+            if !confirm(owner, &format!("Your notes cannot be read now, so they cannot be taken along.\n{e}\n\nUse {} without them?", to.display())) { return }
+            Take::Theirs
+        }
+        Ok(_) if usual => Take::Mine,
+        Ok(mine) if there.trim().is_empty() || mine.trim().is_empty() || same_text(&mine, &there) => Take::Both,
+        Ok(_) => {
+            let answer = question(owner, "Notes", "There are notes in that file already", &to.display().to_string(), &[
+                ("Keep both\nAdds your notes to the end of that file.", Take::Both),
+                ("Use the notes in that file\nYour notes stay in the file they are in now, but SlickClock no longer shows them.", Take::Theirs),
+            ]);
+            match answer { Some(t) => t, None => return }
+        }
+    };
+    // Someone can go on typing while a question is open.
+    if !jot::save() && take != Take::Theirs { return complain(owner, "Your last changes could not be saved, so your notes stay where they are.") }
+    if let Err(e) = s.move_notes(&to, take) { return failed(e) }
+    jot::reread();
+    reload();
+    flash(&if usual { "Your notes are in the usual place again".to_owned() } else { format!("Your notes are now in {}", to.display()) });
 }
 fn export(owner: HWND) {
     let Some(p) = pick_file(owner, PACKS, None, Some("words.qrs")) else { return };
@@ -820,6 +860,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
             Err(e) => flash(&format!("Could not read the words: {e}")),
         },
         RELOAD => reload(),
+        MOVE_NOTES => move_notes_now(l as HWND, w == 1),
         WM_COPYDATA => {
             let d = &*(l as *const COPYDATASTRUCT);
             if d.dwData != LINE || d.lpData.is_null() || d.cbData > 64 * 1024 { return 0 }
