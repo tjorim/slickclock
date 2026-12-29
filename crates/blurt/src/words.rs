@@ -34,6 +34,15 @@ impl Word {
     pub fn guid(&self) -> Option<&str> {
         self.extra.iter().find(|(k, v)| k.eq_ignore_ascii_case("guid") && !v.is_empty()).map(|(_, v)| v.as_str())
     }
+    /// SlickRun's key, other than `0`, means run as administrator.
+    pub fn apply_run_as(&mut self) {
+        if self.extra.iter().any(|(k, v)| k.eq_ignore_ascii_case("UseRunAs") && v != "0") {
+            self.admin = true;
+        }
+        if !self.admin {
+            self.extra.retain(|(k, _)| !k.eq_ignore_ascii_case("UseRunAs"));
+        }
+    }
     /// True if running this word without arguments should ask for some.
     pub fn wants_input(&self) -> bool {
         [&self.target, &self.params].iter().any(|s| s.contains("$W$") || s.contains("$I$"))
@@ -136,6 +145,7 @@ fn build((name, fields): (String, Vec<(String, String)>)) -> Option<Word> {
             _ => w.extra.push((k, v)),
         }
     }
+    w.apply_run_as();
     (w.aliases().next().is_some() && !w.target.is_empty()).then_some(w)
 }
 
@@ -156,6 +166,8 @@ pub fn serialize(words: &[Word]) -> String {
             o += "BlurtAdmin=1\r\n";
         }
         for (k, v) in &w.extra {
+            // Turning the switch off must not leave a line that would turn it on again.
+            if !w.admin && k.eq_ignore_ascii_case("UseRunAs") { continue }
             o += &format!("{k}={v}\r\n");
         }
     }
@@ -291,6 +303,24 @@ mod tests {
     fn aliases_ignore_case() {
         let w = &parse("[Define, ?]\nFilename=x")[0];
         assert!(w.answers_to("DEFINE") && w.answers_to("?") && !w.answers_to("def"));
+    }
+    #[test]
+    fn slickrun_run_as_administrator_is_kept() {
+        let w = &parse("[a]\nFilename=x\nUseRunAs=-1")[0];
+        assert!(w.admin);
+        assert!(w.extra.iter().any(|(k, v)| k == "UseRunAs" && v == "-1"));
+        assert!(!parse("[a]\nFilename=x\nUseRunAs=0")[0].admin);
+        assert!(parse("[a]\nFilename=x\nBlurtAdmin=1")[0].admin);
+        let mut off = w.clone();
+        off.admin = false;
+        off.extra.retain(|(k, _)| !k.eq_ignore_ascii_case("UseRunAs"));
+        assert!(!off.admin);
+        let pack = serialize(&[off]);
+        assert!(!pack.to_lowercase().contains("userunas") && !pack.contains("BlurtAdmin"));
+        assert!(!parse(&pack)[0].admin);
+        // A pack exported by SlickRun itself uses this key, with or without BlurtAdmin.
+        let again = parse(&serialize(std::slice::from_ref(w)));
+        assert!(again[0].admin);
     }
     #[test]
     fn decodes_encodings() {

@@ -687,6 +687,10 @@ impl State {
             }
             Change::Switch { id: ADMIN, on } => {
                 self.draft.now.admin = on;
+                // Drop SlickRun's line, or reading the word later would turn the switch on again.
+                if !on {
+                    self.draft.now.extra.retain(|(k, _)| !k.eq_ignore_ascii_case("UseRunAs"));
+                }
                 return Some(Ask::SaveSoon);
             }
             Change::Switch { id, on } => match id {
@@ -1138,6 +1142,21 @@ mod tests {
         let after = files::options().unwrap();
         assert!(after.auto_hide && !after.notes && after.background == 0x010203);
         assert_eq!((after.hotkey, after.idle), (before.hotkey, before.idle));
+    }
+
+    #[test]
+    fn turning_administrator_off_drops_slickruns_key() {
+        let mut s = state("", "[np]\nFilename=notepad.exe\nUseRunAs=-1");
+        s.changed(Change::Press { id: ITEM });
+        assert!(matches!(find(&s, ADMIN), Row::Switch { on: true, .. }));
+        assert_eq!(s.changed(Change::Switch { id: ADMIN, on: false }), Some(Ask::SaveSoon));
+        assert!(s.flush());
+        FILE.with_borrow(|w| {
+            assert!(!w[0].admin);
+            assert!(w[0].extra.iter().all(|(k, _)| !k.eq_ignore_ascii_case("UseRunAs")));
+        });
+        let pack = blurt::words::serialize(&FILE.with_borrow(Vec::clone));
+        assert!(!blurt::words::parse(&pack)[0].admin);
     }
 
     #[test]
