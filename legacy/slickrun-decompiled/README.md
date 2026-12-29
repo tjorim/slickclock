@@ -12,7 +12,7 @@ disassembly and Ghidra.
 |------|----------|
 | `forms/` | Seven VCL forms parsed from embedded resources (Main command bar, Setup, Jot, …) |
 | `pas/` | Unit skeletons with class layouts and published/virtual method RVAs |
-| `pas-recovered/` | Decompiler-assisted Pascal for `ShortcutList`, command dispatch, key handling, and launch |
+| `pas-recovered/` | Reconstructed Delphi 11 source that compiles together: `Settings`, `ShortcutList`, `uCommon`, `Shell`, `SR`, `run1`, plus `SlickRun.dpr` |
 | `ghidra-c/` | Ghidra 12.2 decompiler C for those same helpers |
 | `disasm/` | `objdump` slices for each published form method |
 | `disasm/core/` | Slices for the recovered RVAs in `metadata/recovered-targets.txt` |
@@ -38,7 +38,8 @@ disassembly and Ghidra.
 
 - Procedural units (`SR`, `uCommon`, `Shell`, `cpuusage`) have no class RTTI, so DelphiReSym
   does not name them. Their RVAs come from strings and callers.
-- `pas-recovered/` is annotated reconstruction. Prefer `ghidra-c/` when a detail matters.
+- `pas-recovered/` is a full reconstruction written to compile together, but it is still
+  recovered code, not the original source. Prefer `ghidra-c/` when a detail matters.
 - Word packs (`.qrs`) were never encrypted; they are INI-style text.
 
 ## Regenerating

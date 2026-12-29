@@ -1,11 +1,15 @@
-{ Recovered from Ghidra 12.2 + DelphiReSym on sr.exe 4.6.1.0.
-  Bodies follow the decompiler C in ../ghidra-c/. Not original source. }
+{ Reconstructed ShortcutList unit.
+
+  Method RVAs and the TMagicWord field layout come from DelphiReSym / undelphi
+  on sr.exe 4.6.1.0. Bodies follow the Ghidra C in ../ghidra-c/.
+  The .srl / .qrs library format is INI-style text: one [aliases] section
+  per word. }
 unit ShortcutList;
 
 interface
 
 uses
-  System.Classes, System.SysUtils, System.IniFiles;
+  System.Classes, System.SysUtils, System.IniFiles, System.Contnrs;
 
 type
   TMagicWord = class
@@ -48,7 +52,6 @@ implementation
 
 function UnquoteIniValue(const S: string): string;
 begin
-  { Strip a matching pair of surrounding quotes when Length >= 3. }
   if (Length(S) >= 3) and (S[1] = '"') and (S[Length(S)] = '"') then
     Result := Copy(S, 2, Length(S) - 2)
   else
@@ -59,8 +62,10 @@ function NewMagicWordGUID: string;
 var
   G: TGUID;
 begin
-  CoCreateGuid(G);
-  Result := GUIDToString(G);
+  if CreateGUID(G) = 0 then
+    Result := GUIDToString(G)
+  else
+    Result := '{' + IntToHex(GetTickCount, 8) + '-0000-0000-0000-000000000000}';
 end;
 
 function CreateMagicWord(const Aliases, Filename, Path, Params, Notes: string;
@@ -78,7 +83,6 @@ end;
 
 function CompareMagicWordAliases(Item1, Item2: Pointer): Integer;
 begin
-  { FUN_00437180 compares the two MagicWord alias strings. }
   Result := CompareText(TMagicWord(Item1).MagicWord, TMagicWord(Item2).MagicWord);
 end;
 
@@ -90,28 +94,22 @@ end;
 
 function TMagicWordList.GetMagicWord(Index: Integer): TMagicWord;
 begin
-  Result := TMagicWord(Get(Index));
+  Result := TMagicWord(Items[Index]);
 end;
 
 procedure TMagicWordList.SetMagicWord(Index: Integer; Value: TMagicWord);
 begin
-  Put(Index, Value);
+  Items[Index] := Value;
 end;
 
 function TMagicWordList.Exists(const sWord: string): Boolean;
 var
   I: Integer;
-  Haystack, Needle: string;
 begin
-  { Wrap both sides in commas, then a contains-style compare (FUN_0057F6B0). }
   Result := False;
   for I := 0 to Count - 1 do
-  begin
-    Haystack := ',' + GetMagicWord(I).MagicWord + ',';
-    Needle := ',' + sWord + ',';
-    if Pos(Needle, Haystack) > 0 then
+    if Pos(',' + sWord + ',', ',' + GetMagicWord(I).MagicWord + ',') > 0 then
       Exit(True);
-  end;
 end;
 
 procedure TMagicWordList.Sort;
@@ -128,7 +126,6 @@ begin
   for I := Count - 1 downto 0 do
   begin
     Existing := GetMagicWord(I);
-    { Exact string compare (FUN_00412CD0), GUID then alias list. }
     if (Existing.GUID = Value.GUID) and (Existing.MagicWord = Value.MagicWord) then
     begin
       Delete(I);
@@ -150,6 +147,10 @@ begin
   CopyWord := CreateMagicWord(Value.MagicWord, Value.ExeName, Value.Path,
     Value.Params, Value.Notes, Value.StartMode);
   CopyWord.GUID := Value.GUID;
+  CopyWord.RunAsAdmin := Value.RunAsAdmin;
+  CopyWord.RunAsAny := Value.RunAsAny;
+  CopyWord.Disable32BitRedir := Value.Disable32BitRedir;
+  CopyWord.UseCount := Value.UseCount;
   RemoveDuplicateMagicWords(CopyWord);
   Result := inherited Add(CopyWord);
 end;
@@ -177,7 +178,6 @@ begin
       Word := TMagicWord.Create;
       Section := Sections[I];
       Word.MagicWord := Section;
-      { Duplicate aliases are stored as NAME,N_@@DUPE so INI sections stay unique. }
       if Pos('_@@dupe', LowerCase(Word.MagicWord)) > 0 then
       begin
         CommaAt := Pos(',', Word.MagicWord);
@@ -217,7 +217,6 @@ var
   Section, LastAlias: string;
 begin
   Result := False;
-  { The binary refuses to write a library with fewer than two entries. }
   if Count <= 1 then
     Exit;
   Lines := TStringList.Create;
@@ -263,6 +262,41 @@ begin
     Result := True;
   finally
     Lines.Free;
+  end;
+end;
+
+function TMagicWordList.ImportLegacyDAT(const Filename: string): Boolean;
+var
+  F: TextFile;
+  Aliases, ExeName, Path, Params, Notes: string;
+
+  function ReadField(out S: string): Boolean;
+  begin
+    if Eof(F) then
+      Exit(False);
+    ReadLn(F, S);
+    Result := True;
+  end;
+
+begin
+  { Legacy DAT records are five text lines per word, in CreateMagicWord
+    order. The binary always returns False from this method. }
+  Result := False;
+  Clear;
+  AssignFile(F, Filename);
+  Reset(F);
+  try
+    while not Eof(F) do
+    begin
+      if not ReadField(Aliases) then Break;
+      if not ReadField(ExeName) then Break;
+      if not ReadField(Path) then Break;
+      if not ReadField(Params) then Break;
+      if not ReadField(Notes) then Break;
+      Add(CreateMagicWord(Aliases, ExeName, Path, Params, Notes, 1));
+    end;
+  finally
+    CloseFile(F);
   end;
 end;
 
