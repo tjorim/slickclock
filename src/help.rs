@@ -16,7 +16,7 @@ pub const TOPICS: [Topic; 18] = [
         &[
             ("", "SlickClock puts your own clock on the taskbar, and has a command bar and notes. Each can be turned off on its page."),
             ("Tray icon", "Click it for the command bar. Right-click it for everything else."),
-            ("Win+Q", "Brings up the command bar, unless you chose another hotkey on its page."),
+            ("Win+Q", "Brings up the command bar, unless you chose another hotkey on its page. Open at the pointer brings it to the mouse, and it goes back when you leave it."),
             ("Win+J", "Opens your notes, unless you chose another hotkey on the Notes page."),
             ("Settings", "The clock's pages change when you choose Apply or OK. The others save as you go."),
         ],

@@ -480,6 +480,10 @@ fn rest() {
         if app(|a| a.cfg.auto_hide && a.flash.is_none() && a.questions.is_empty()) { ShowWindow(BAR.get(), SW_HIDE); }
         InvalidateRect(BAR.get(), null(), 0);
     }
+    // The jump to the pointer is not a new place. A drag while it was there was saved already.
+    if app(|a| a.cfg.chase_cursor) {
+        restore_place(store().settings().ok().and_then(|s| s.place));
+    }
 }
 fn stack() {
     let z = if app(|a| a.cfg.stay_on_top) { HWND_TOPMOST } else { HWND_NOTOPMOST };

@@ -418,7 +418,7 @@ impl State {
             Row::Heading("Place".into()),
             switch(set(TOP, "Stay on top", "Above other windows.", Some('t')), o.stay_on_top),
             switch(set(LOCKED, "Keep its place and width", "The mouse cannot move or stretch it.", Some('k')), o.locked),
-            switch(set(POINTER, "Open at the pointer", "The hotkey brings the bar to the mouse pointer.", Some('p')), o.chase_cursor),
+            switch(set(POINTER, "Open at the pointer", "The hotkey brings the bar to the mouse pointer. It goes back when you leave it.", Some('p')), o.chase_cursor),
             Row::Heading("Looks".into()),
             choice(set(FONT, "Font", "", Some('f')), with_current(&mut fonts, o.font.clone()), &o.font, String::clone),
             choice(set(SIZE, "Size", "", Some('z')), with_current(&mut sizes, o.font_size), &o.font_size, i32::to_string),
