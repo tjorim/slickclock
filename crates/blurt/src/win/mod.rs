@@ -12,6 +12,7 @@ use windows_sys::Win32::{
     Foundation::*, Graphics::Gdi::*,
     System::{
         DataExchange::COPYDATASTRUCT, Environment::GetCommandLineW, Ole::*,
+        LibraryLoader::GetModuleHandleW,
         Threading::{CreateMutexW, GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
     },
     UI::{Controls::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
@@ -54,6 +55,12 @@ thread_local! {
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// The question about a broken word is open.
     static FIXING: Cell<bool> = const { Cell::new(false) };
+    static HOOK: Cell<HHOOK> = const { Cell::new(null_mut()) };
+    /// Hotkeys the hook is watching: modifiers and virtual key. None if RegisterHotKey has them.
+    static HOOK_BAR: Cell<Option<(u32, u32)>> = const { Cell::new(None) };
+    static HOOK_NOTES: Cell<Option<(u32, u32)>> = const { Cell::new(None) };
+    /// Swallow the next Win key-up, so the Start menu does not open.
+    static WIN_UP: Cell<bool> = const { Cell::new(false) };
 }
 
 fn app<R>(f: impl FnOnce(&mut App) -> R) -> R { APP.with_borrow_mut(f) }
@@ -395,14 +402,19 @@ fn apply_config() {
             UnregisterHotKey(bar, id);
             let (mods, key) = config::hotkey(wanted)?;
             if RegisterHotKey(bar, id, mods | MOD_NOREPEAT, key) != 0 { return Some(wanted.into()) }
+            if c.take_hotkey { return None }
             [spare(mods), mods | config::SHIFT].into_iter().find(|m| RegisterHotKey(bar, id, m | MOD_NOREPEAT, key) != 0).map(|m| {
                 let names = [(config::WIN, "Win+"), (config::CTRL, "Ctrl+"), (config::ALT, "Alt+"), (config::SHIFT, "Shift+")];
                 names.iter().filter(|n| m & n.0 != 0).map(|n| n.1).collect::<String>() + wanted.rsplit('+').next().unwrap_or("").trim()
             })
         };
         let main = bind(1, &c.hotkey, &|_| config::ALT);
-        bind(2, if c.notes { &c.notes_hotkey } else { "" }, &|_| config::WIN | config::SHIFT);
-        if main.is_none() { flash(&format!("Hotkey {} is not available; change it in setup", c.hotkey)) }
+        let notes = bind(2, if c.notes { &c.notes_hotkey } else { "" }, &|_| config::WIN | config::SHIFT);
+        HOOK_BAR.set(hook_hotkey(c.take_hotkey, main.is_none(), &c.hotkey));
+        HOOK_NOTES.set(hook_hotkey(c.take_hotkey && c.notes, notes.is_none() && c.notes, &c.notes_hotkey));
+        watch_keys(HOOK_BAR.get().is_some() || HOOK_NOTES.get().is_some());
+        if HOOK_BAR.get().is_some() { flash(&format!("Watching for {}", c.hotkey)) }
+        else if main.is_none() { flash(&format!("Hotkey {} is not available; change it in setup", c.hotkey)) }
         else if main.as_deref() != Some(&c.hotkey) { flash(&format!("{} is taken, so use {}", c.hotkey, main.as_deref().unwrap_or(""))) }
     }
     layout();
@@ -1064,15 +1076,69 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         // Alt+F4 puts the bar away; `quit` closes the program.
         WM_SYSCOMMAND if w & 0xFFF0 == SC_CLOSE as usize => dismiss(),
         WM_CLOSE => builtin(Builtin::Quit),
+        WM_DESTROY => { watch_keys(false); RevokeDragDrop(h); PostQuitMessage(0) }
         WM_SETTINGCHANGE => {
             // Compare up to the first difference, so that a shorter name is never read past its end.
             if l != 0 && wide("Environment").iter().enumerate().all(|(i, c)| *(l as *const u16).add(i) == *c) { exec::refresh_environment() }
         }
         WM_ENDSESSION if w != 0 => { notes::save(); save_place() }
-        WM_DESTROY => { RevokeDragDrop(h); PostQuitMessage(0) }
         _ => return DefWindowProcW(h, m, w, l),
     }
     0
+}
+
+fn hook_hotkey(take: bool, needed: bool, wanted: &str) -> Option<(u32, u32)> {
+    if !take || !needed { return None }
+    let (mods, key) = config::hotkey(wanted)?;
+    // Win+L locks the computer and cannot be taken.
+    (mods != config::WIN || key != 0x4C).then_some((mods, key))
+}
+
+fn watch_keys(on: bool) {
+    unsafe {
+        if on && HOOK.get().is_null() {
+            HOOK.set(SetWindowsHookExW(WH_KEYBOARD_LL, Some(keys_hook), GetModuleHandleW(null()), 0));
+        } else if !on && !HOOK.get().is_null() {
+            UnhookWindowsHookEx(HOOK.replace(null_mut()));
+            WIN_UP.set(false);
+        }
+    }
+}
+
+fn mods_now() -> u32 {
+    let mut m = 0;
+    if down(VK_MENU) { m |= config::ALT }
+    if down(VK_CONTROL) { m |= config::CTRL }
+    if down(VK_SHIFT) { m |= config::SHIFT }
+    if down(VK_LWIN) || down(VK_RWIN) { m |= config::WIN }
+    m
+}
+
+fn hits(want: Option<(u32, u32)>, key: u32) -> bool {
+    want.is_some_and(|(mods, vk)| vk == key && mods_now() == mods)
+}
+
+unsafe extern "system" fn keys_hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if code == HC_ACTION as i32 {
+        let k = &*(l as *const KBDLLHOOKSTRUCT);
+        let down = w as u32 == WM_KEYDOWN || w as u32 == WM_SYSKEYDOWN;
+        let up = w as u32 == WM_KEYUP || w as u32 == WM_SYSKEYUP;
+        if WIN_UP.get() && up && (k.vkCode == VK_LWIN as u32 || k.vkCode == VK_RWIN as u32) {
+            WIN_UP.set(false);
+            return 1;
+        }
+        if down && hits(HOOK_BAR.get(), k.vkCode) {
+            if mods_now() & config::WIN != 0 { WIN_UP.set(true) }
+            PostMessageW(BAR.get(), WM_HOTKEY, 1, 0);
+            return 1;
+        }
+        if down && hits(HOOK_NOTES.get(), k.vkCode) {
+            if mods_now() & config::WIN != 0 { WIN_UP.set(true) }
+            PostMessageW(BAR.get(), WM_HOTKEY, 2, 0);
+            return 1;
+        }
+    }
+    CallNextHookEx(HOOK.get(), code, w, l)
 }
 
 /// The selection, in characters.

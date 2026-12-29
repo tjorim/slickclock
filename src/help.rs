@@ -234,7 +234,7 @@ pub const TOPICS: [Topic; 18] = [
             ("Text does not fit", "Use a shorter format or a smaller size."),
             ("Gone after a restart", "Turn on Start with Windows on the General page."),
             ("Not on every screen", "Set Displays to All displays on the Position page."),
-            ("Hotkey does nothing", "Another program may have it. The bar then says which one it uses instead. Choose another on its page."),
+            ("Hotkey does nothing", "Another program may have it. The bar then says which one it uses instead. Choose another on its page. Take this hotkey even if Windows owns it can take Win+R and the like. That uses a keyboard hook, which is off by default, records nothing, and cannot take Win+L."),
             ("Bar does not start", "Close Blurt if it is running. SlickClock has taken its place."),
             ("Report a problem", "This button on the Support page opens a form. Copy diagnostics gives you the details to paste there."),
         ],

@@ -74,6 +74,7 @@ const USUAL_FILE: u16 = 131;
 const CLONE: u16 = 132;
 const CLEAR: u16 = 133;
 const FROM: u16 = 134;
+const TAKE: u16 = 135;
 /// The first of the help topics.
 const TOPIC: u16 = 900;
 const LAST_TOPIC: u16 = TOPIC + TOPICS.len() as u16 - 1;
@@ -413,6 +414,10 @@ impl State {
                 self.on.bar,
             ),
             self.hotkey(BAR_KEY, "Hotkey", "Such as Win+Q, Alt+Space or F12.", "hotkey", &o.hotkey, true),
+            switch(
+                set(TAKE, "Take this hotkey even if Windows owns it", "Off by default. Uses a keyboard hook that sees key presses, records nothing, and is removed when the bar is off. Antivirus tools may flag it. Win+L cannot be taken.", Some('v')),
+                o.take_hotkey,
+            ),
             Row::Heading("Between commands".into()),
             switch(set(STAY, "Show the time and CPU", "When off, the bar is hidden until you press its hotkey.", Some('s')), !o.auto_hide),
             text(
@@ -727,6 +732,7 @@ impl State {
                 LOCKED => ("locked", flag(on)),
                 TEXT_ONLY => ("text_only", flag(on)),
                 POINTER => ("chase_cursor", flag(on)),
+                TAKE => ("take_hotkey", flag(on)),
                 NOTES => ("jot", flag(on)),
                 HISTORY => ("suggest", sources(Sources { history: on, ..o.suggest })),
                 WORDS => ("suggest", sources(Sources { words: on, ..o.suggest })),
@@ -863,6 +869,7 @@ fn values(o: &Config) -> Vec<(&'static str, String)> {
         ("stay_on_top", flag(o.stay_on_top)),
         ("locked", flag(o.locked)),
         ("chase_cursor", flag(o.chase_cursor)),
+        ("take_hotkey", flag(o.take_hotkey)),
         ("suggest", sources(o.suggest)),
         ("web_extensions", o.web_extensions.join(",")),
     ]
@@ -870,7 +877,7 @@ fn values(o: &Config) -> Vec<(&'static str, String)> {
 
 /// Whether the option can be saved like this.
 fn valid(key: &str, value: &str) -> bool {
-    !key.ends_with("hotkey") || config::hotkey(value).is_some()
+    !matches!(key, "hotkey" | "jot_hotkey") || config::hotkey(value).is_some()
 }
 
 fn run_as(w: &Word) -> &'static str {
