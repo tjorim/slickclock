@@ -119,7 +119,7 @@ pub const TOPICS: [Topic; 18] = [
             ("Ctrl+K", "Fill in %NAME%, an environment variable."),
             ("Ctrl+T", "Swap the last two terms."),
             ("Ctrl+/, Ctrl+\\", "Turn all slashes that way."),
-            ("Ctrl+Delete", "Forget this command. With Shift, forget all of them."),
+            ("Ctrl+Delete", "Forget this command. With Shift, forget all of them. Clear on the Command bar page does the same."),
         ],
     ),
     topic(

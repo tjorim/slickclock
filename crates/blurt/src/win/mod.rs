@@ -67,6 +67,7 @@ const MAIL: u32 = WM_APP + 3;
 const RELOAD: u32 = WM_APP + 4;
 const MOVE_NOTES: u32 = WM_APP + 5;
 const BROKEN: u32 = WM_APP + 6;
+const CLEAR_HISTORY: u32 = WM_APP + 7;
 /// The bar's window class, for programs that need to find it.
 pub const BAR_CLASS: &str = "BlurtBar";
 /// Marks a WM_COPYDATA message as a command line from another thread.
@@ -196,6 +197,14 @@ pub fn pick_target(owner: HWND) -> Option<PathBuf> { pick_file(owner, "All files
 pub fn move_notes(owner: HWND, usual: bool) {
     let bar = other_bar();
     if !bar.is_null() { unsafe { PostMessageW(bar, MOVE_NOTES, usual as usize, owner as isize); } }
+}
+
+/// Forget what was typed. The open bar, if there is one, holds the history in memory and has to drop it too.
+pub fn clear_history() -> std::io::Result<()> {
+    store().save_history("")?;
+    let bar = other_bar();
+    if !bar.is_null() { unsafe { PostMessageW(bar, CLEAR_HISTORY, 0, 0); } }
+    Ok(())
 }
 
 /// How a run came to its end.
@@ -912,6 +921,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         RELOAD => reload(),
         MOVE_NOTES => move_notes_now(l as HWND, w == 1),
         BROKEN => offer_fix(),
+        CLEAR_HISTORY => { app(|a| a.history.clear()); save_history(); }
         WM_COPYDATA => {
             let d = &*(l as *const COPYDATASTRUCT);
             if d.dwData != LINE || d.lpData.is_null() || d.cbData > 64 * 1024 { return 0 }

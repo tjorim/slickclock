@@ -493,6 +493,12 @@ fn asked(ask: Ask) {
                 show_settings(Some(settings::all_words()));
             }
         }
+        Ask::ClearHistory => {
+            if confirm("Clear the history of what you typed in the bar?") {
+                settings::clear_history();
+                publish(false);
+            }
+        }
         Ask::Go(place) => show_settings(Some(place)),
         Ask::MoveNotes { usual } => bar::move_notes(settings_window(), usual),
         Ask::Browse => {

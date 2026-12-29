@@ -72,6 +72,7 @@ const TEXT_ONLY: u16 = 129;
 const NOTES_FILE: u16 = 130;
 const USUAL_FILE: u16 = 131;
 const CLONE: u16 = 132;
+const CLEAR: u16 = 133;
 /// The first of the help topics.
 const TOPIC: u16 = 900;
 const LAST_TOPIC: u16 = TOPIC + TOPICS.len() as u16 - 1;
@@ -100,6 +101,8 @@ pub enum Ask {
     Browse,
     /// Ask whether the word with this name may go, and then call `delete`.
     Delete(String),
+    /// Ask whether the history may go, and then call `clear_history`.
+    ClearHistory,
     /// Have the bar ask where to keep the notes, or without asking put them in the usual place again.
     MoveNotes { usual: bool },
     /// Remember that the welcome guide is done.
@@ -200,6 +203,13 @@ pub fn edit_word(word: Word) -> Place {
 /// The program or document that was picked for the word on the Words page.
 pub fn set_target(path: &str) {
     with(|s| s.draft.now.target = path.to_owned());
+}
+
+/// Forget what was typed in the bar, also while the bar is off.
+pub fn clear_history() {
+    if let Err(e) = files::clear_history() {
+        with(|s| s.trouble = format!("The history could not be cleared. {e}"));
+    }
 }
 
 /// Remove the word on the Words page.
@@ -419,6 +429,10 @@ impl State {
             percent(IDLE_OPACITY, "Opacity between commands", o.idle_opacity),
             Row::Heading("Suggest while typing".into()),
             switch(set(HISTORY, "What you typed before", "", Some('y')), o.suggest.history),
+            Row::Button {
+                of: set(CLEAR, "History", "What you typed in the bar. Ctrl+Shift+Delete there does the same.", None),
+                label: "Clear\u{2026}".into(),
+            },
             switch(set(WORDS, "Your words", "", Some('u')), o.suggest.words),
             switch(set(COMMANDS, "The bar's own commands", "", Some('m')), o.suggest.commands),
             switch(set(FILES, "Files and folders", "", Some('d')), o.suggest.files),
@@ -795,6 +809,7 @@ impl State {
                         Ask::Go(self.add(Draft::new(copy)))
                     }
                     DELETE => Ask::Delete(name?),
+                    CLEAR => Ask::ClearHistory,
                     OPEN_NOTES => Ask::Line("jot".into()),
                     NOTES_FILE => Ask::MoveNotes { usual: false },
                     USUAL_FILE => Ask::MoveNotes { usual: true },
@@ -958,6 +973,9 @@ mod files {
     pub fn fonts() -> Vec<String> {
         clock_windows::render::font_families()
     }
+    pub fn clear_history() -> io::Result<()> {
+        blurt::win::clear_history()
+    }
 }
 
 /// Files that only exist while a test runs, one set for each thread.
@@ -970,6 +988,7 @@ mod files {
         pub static OPTIONS: RefCell<Config> = RefCell::default();
         pub static LIST: RefCell<Vec<Word>> = RefCell::default();
         pub static BROKEN: RefCell<bool> = RefCell::default();
+        pub static HISTORY: RefCell<String> = RefCell::new("np".into());
     }
     fn write() -> io::Result<()> {
         if BROKEN.with_borrow(|b| *b) { Err(io::Error::other("Disk full.")) } else { Ok(()) }
@@ -999,6 +1018,11 @@ mod files {
     }
     pub fn fonts() -> Vec<String> {
         vec!["Arial".into(), "Segoe UI".into()]
+    }
+    pub fn clear_history() -> io::Result<()> {
+        write()?;
+        HISTORY.set(String::new());
+        Ok(())
     }
 }
 
@@ -1259,6 +1283,18 @@ mod tests {
         assert!(s.flush());
         again(&mut s);
         assert_eq!(s.list().note, "3 words");
+    }
+
+    #[test]
+    fn history_can_be_cleared_from_settings() {
+        let mut s = state("", "");
+        files::HISTORY.with_borrow(|h| assert_eq!(h, "np"));
+        assert_eq!(s.changed(Change::Press { id: CLEAR }), Some(Ask::ClearHistory));
+        // The button also works while the bar is off.
+        s.on.bar = false;
+        assert_eq!(s.changed(Change::Press { id: CLEAR }), Some(Ask::ClearHistory));
+        clear_history();
+        files::HISTORY.with_borrow(|h| assert!(h.is_empty()));
     }
 
     #[test]
