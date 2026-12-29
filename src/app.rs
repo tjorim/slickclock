@@ -509,6 +509,15 @@ fn asked(ask: Ask) {
             }
         }
         Ask::ExportListed => bar::export_words(settings_window(), &settings::listed_words()),
+        Ask::FromProgram => match bar::pick_running(settings_window()) {
+            Ok(Some(path)) => {
+                settings::set_target(&path.to_string_lossy());
+                asked(Ask::SaveSoon);
+                publish(false);
+            }
+            Ok(None) => {}
+            Err(why) => show(&why),
+        },
     }
 }
 

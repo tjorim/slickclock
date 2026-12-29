@@ -148,6 +148,7 @@ pub const TOPICS: [Topic; 18] = [
             ("", "The list on the Words page says which words share a name. Type same name in Find a word to see only those."),
             ("Clone word", "On the Words page, makes a copy of the word without its name. Give the copy a name to save it."),
             ("Run as", "Current user, Administrator, or Another user. Another user asks Windows for the account."),
+            ("From a running program", "On the Words page, puts the path of an open program in Opens."),
         ],
     ),
     topic(

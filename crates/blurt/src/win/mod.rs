@@ -10,7 +10,10 @@ use std::{cell::{Cell, RefCell}, collections::VecDeque, path::PathBuf, ptr::{nul
 use util::*;
 use windows_sys::Win32::{
     Foundation::*, Graphics::Gdi::*,
-    System::{DataExchange::COPYDATASTRUCT, Environment::GetCommandLineW, Ole::*, Threading::{CreateMutexW, GetCurrentThreadId}},
+    System::{
+        DataExchange::COPYDATASTRUCT, Environment::GetCommandLineW, Ole::*,
+        Threading::{CreateMutexW, GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
+    },
     UI::{Controls::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
 };
 
@@ -191,6 +194,69 @@ pub enum Open {
 
 /// Let someone pick a program or document for a word. `owner` cannot be used meanwhile.
 pub fn pick_target(owner: HWND) -> Option<PathBuf> { pick_file(owner, "All files|*.*", None, None) }
+
+/// Pick an open window and give back the program's path. The menu works with the keyboard.
+pub fn pick_running(owner: HWND) -> Result<Option<PathBuf>, String> {
+    let list = open_programs();
+    if list.is_empty() { return Err("There are no open programs to pick.".into()) }
+    let labels: Vec<String> = list.iter().map(|(title, path)| {
+        let name = path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "path unknown".into());
+        format!("{} ({name})", title.replace('&', "&&"))
+    }).collect();
+    let items: Vec<(usize, &str)> = labels.iter().enumerate().map(|(i, s)| (i + 1, s.as_str())).collect();
+    let Some(i) = menu_at(owner, &items).checked_sub(1) else { return Ok(None) };
+    match &list[i].1 {
+        Some(path) => Ok(Some(path.clone())),
+        None => Err("That program's path cannot be read. It may be running as administrator, or it may be a Store app.".into()),
+    }
+}
+
+fn open_programs() -> Vec<(String, Option<PathBuf>)> {
+    unsafe extern "system" fn each(h: HWND, list: LPARAM) -> BOOL {
+        if IsWindowVisible(h) == 0 { return 1 }
+        let mut title = [0u16; 256];
+        let n = GetWindowTextW(h, title.as_mut_ptr(), title.len() as i32);
+        if n == 0 { return 1 }
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, &mut pid);
+        if pid == 0 || pid == GetCurrentProcessId() { return 1 }
+        let path = program_path(pid);
+        (*(list as *mut Vec<(String, Option<PathBuf>)>)).push((unwide(&title), path));
+        1
+    }
+    let mut list = Vec::new();
+    unsafe { EnumWindows(Some(each), &mut list as *mut _ as isize); }
+    list.sort_by(|a: &(String, Option<PathBuf>), b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
+    list.dedup_by(|a, b| a.1.is_some() && a.1 == b.1);
+    list
+}
+
+fn program_path(pid: u32) -> Option<PathBuf> {
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if process.is_null() { return None }
+        let mut buf = [0u16; 1024];
+        let mut n = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut n);
+        CloseHandle(process);
+        (ok != 0).then(|| PathBuf::from(unwide(&buf[..n as usize])))
+    }
+}
+
+fn menu_at(owner: HWND, items: &[(usize, &str)]) -> usize {
+    unsafe {
+        let m = CreatePopupMenu();
+        for (id, s) in items {
+            AppendMenuW(m, MF_STRING, *id, wide(s).as_ptr());
+        }
+        SetForegroundWindow(owner);
+        let mut at = POINT { x: 0, y: 0 };
+        GetCursorPos(&mut at);
+        let pick = TrackPopupMenu(m, TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0, owner, null());
+        DestroyMenu(m);
+        pick as usize
+    }
+}
 
 /// Have the open bar ask where to keep the notes, or put them in the usual place again. `owner` cannot be used while
 /// it asks something.

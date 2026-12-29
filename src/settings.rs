@@ -73,6 +73,7 @@ const NOTES_FILE: u16 = 130;
 const USUAL_FILE: u16 = 131;
 const CLONE: u16 = 132;
 const CLEAR: u16 = 133;
+const FROM: u16 = 134;
 /// The first of the help topics.
 const TOPIC: u16 = 900;
 const LAST_TOPIC: u16 = TOPIC + TOPICS.len() as u16 - 1;
@@ -99,6 +100,8 @@ pub enum Ask {
     Go(Place),
     /// Let the person pick what the word opens, and then call `set_target`.
     Browse,
+    /// Let the person pick a running program, and then call `set_target`.
+    FromProgram,
     /// Ask whether the word with this name may go, and then call `delete`.
     Delete(String),
     /// Ask whether the history may go, and then call `clear_history`.
@@ -526,7 +529,10 @@ impl State {
                 // Not below the name, where it would push this field away just before it is clicked.
                 message: if unfinished { problem } else { String::new() },
             },
-            Row::Buttons(vec![set(BROWSE, "Browse\u{2026}", "", Some('b'))]),
+            Row::Buttons(vec![
+                set(BROWSE, "Browse\u{2026}", "", Some('b')),
+                set(FROM, "From a running program", "", Some('g')),
+            ]),
             field(PARAMS, "Parameters", "$W$ and $I$ ask for input. $W$ suits web addresses.", Some('p'), &w.params),
             field(DIR, "Start in folder", "", Some('t'), &w.dir),
             field(NOTE, "Notes", "Shown in the list, and when the word asks for input.", Some('s'), &w.notes),
@@ -810,6 +816,7 @@ impl State {
                         return None;
                     }
                     BROWSE => Ask::Browse,
+                    FROM => Ask::FromProgram,
                     TRY => Ask::Line(name?),
                     CLONE => {
                         let mut copy = self.draft.now.clone();
@@ -1388,6 +1395,7 @@ mod tests {
         s.changed(Change::Press { id: NEW });
         again(&mut s);
         assert_eq!(field(&s, NAME).0, "");
+        assert_eq!(s.changed(Change::Press { id: FROM }), Some(Ask::FromProgram));
     }
 
     #[test]
