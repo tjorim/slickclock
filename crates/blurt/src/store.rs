@@ -184,7 +184,7 @@ impl Store {
             }
             let mut s = Settings::default();
             // Someone new gets the two main things. The clock already shows the time, and notes can wait.
-            if new { (s.options.auto_hide, s.options.jot) = (true, false) }
+            if new { (s.options.auto_hide, s.options.notes) = (true, false) }
             if let Some(t) = old(blurt.join("blurt.ini"))? { s.options = Config::parse(&t) }
             if let Some(t) = old(blurt.join("place.ini"))? {
                 let get = |key: &str| pairs(&t).find(|p| p.0 == key).and_then(|p| p.1.parse().ok());
@@ -343,8 +343,8 @@ mod tests {
 
         s.bring_over(&blurt).unwrap();
         let now = s.settings().unwrap();
-        assert!(!now.clock && now.command_bar && !now.options.jot && !now.options.auto_hide && !now.welcomed);
-        assert_eq!((now.options.hotkey.as_str(), now.options.jot_hotkey.as_str()), ("Alt+K", "Win+J"));
+        assert!(!now.clock && now.command_bar && !now.options.notes && !now.options.auto_hide && !now.welcomed);
+        assert_eq!((now.options.hotkey.as_str(), now.options.notes_hotkey.as_str()), ("Alt+K", "Win+J"));
         assert_eq!(now.place, Some(Place { x: 1, y: 2, width: 300 }));
         assert_eq!(s.words().unwrap(), words::parse(files[1].1));
         assert_eq!((s.notes().unwrap().as_str(), s.history().unwrap().as_str()), ("a\r\nb", "np\r\n"));
@@ -370,7 +370,7 @@ mod tests {
         fs::write(blurt.join("jot.txt"), "notes").unwrap();
         s.bring_over(&blurt).unwrap();
         assert_eq!((s.notes().unwrap().as_str(), s.words().unwrap().len()), ("notes", 1));
-        assert!(s.settings().unwrap().options.jot);
+        assert!(s.settings().unwrap().options.notes);
     }
 
     #[test]
@@ -445,7 +445,7 @@ mod tests {
         let s = t.store();
         s.bring_over(&t.blurt()).unwrap();
         let mut new = Settings::default();
-        (new.options.auto_hide, new.options.jot) = (true, false);
+        (new.options.auto_hide, new.options.notes) = (true, false);
         assert_eq!(s.settings().unwrap(), new);
         assert!(!new.welcomed && s.settings_file().exists() && s.words_stamp().is_none());
         assert_eq!(s.words().unwrap().len(), 6);

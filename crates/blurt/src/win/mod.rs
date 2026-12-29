@@ -2,7 +2,7 @@
 //! call straight back into our window procedures, which borrow the same state.
 mod drop;
 mod exec;
-mod jot;
+mod notes;
 mod util;
 
 use crate::{complete, config::{self, Config}, engine::*, history::History, idle, store::{read, same_text, write, Place, Store, Take}, words::{self, Word}};
@@ -15,7 +15,7 @@ use windows_sys::Win32::{
 };
 
 /// Things that arrive from other programs, handled once those programs are no longer waiting for us.
-enum Mail { Line(String), File(String), Text(String), JotText(String) }
+enum Mail { Line(String), File(String), Text(String), ForNotes(String) }
 
 #[derive(Default)]
 struct App {
@@ -317,7 +317,7 @@ fn apply_config() {
             })
         };
         let main = bind(1, &c.hotkey, &|_| config::ALT);
-        bind(2, if c.jot { &c.jot_hotkey } else { "" }, &|_| config::WIN | config::SHIFT);
+        bind(2, if c.notes { &c.notes_hotkey } else { "" }, &|_| config::WIN | config::SHIFT);
         if main.is_none() { flash(&format!("Hotkey {} is not available; change it in setup", c.hotkey)) }
         else if main.as_deref() != Some(&c.hotkey) { flash(&format!("{} is taken, so use {}", c.hotkey, main.as_deref().unwrap_or(""))) }
     }
@@ -505,13 +505,13 @@ fn open_mail() {
                 enqueue(steps);
             }
             Mail::File(f) => new_word_for(&f),
-            Mail::JotText(s) => jot::insert(&s),
+            Mail::ForNotes(s) => notes::insert(&s),
             Mail::Text(s) => {
                 let s = s.trim();
                 if is_url(s) && !s.contains(char::is_whitespace) {
                     leave(Open::NewWord(Word { name: link_name(s), target: s.into(), ..Default::default() }));
-                } else if jot_is_on() {
-                    match jot::append(s) { Ok(()) => flash("Added to your notes"), Err(e) => flash(&format!("Could not add that to your notes: {e}")) }
+                } else if notes_are_on() {
+                    match notes::append(s) { Ok(()) => flash("Added to your notes"), Err(e) => flash(&format!("Could not add that to your notes: {e}")) }
                 }
             }
         }
@@ -618,7 +618,7 @@ fn builtin(b: Builtin) {
     match b {
         Builtin::Add => leave(Open::NewWord(Word::default())),
         Builtin::Setup => leave(Open::Settings),
-        Builtin::Jot => if jot_is_on() { jot::show() },
+        Builtin::Notes => if notes_are_on() { notes::show() },
         Builtin::Help => leave(Open::Help),
         Builtin::Import => import(BAR.get()),
         Builtin::Export => export(BAR.get()),
@@ -626,7 +626,7 @@ fn builtin(b: Builtin) {
         Builtin::Quit => {
             // Asked to quit again while a question below is still open: show that one.
             if QUITTING.replace(true) { return show_question() }
-            let go = jot::save() || confirm(BAR.get(), "Your notes could not be saved. Quit anyway?");
+            let go = notes::save() || confirm(BAR.get(), "Your notes could not be saved. Quit anyway?");
             QUITTING.set(false);
             if go { save_place(); unsafe { DestroyWindow(BAR.get()); } }
         }
@@ -654,17 +654,17 @@ fn show_question() {
 /// The options changed.
 fn reload() {
     let cfg = match options() { Ok(c) => c, Err(e) => return flash(&format!("Could not read the options: {e}")) };
-    let (jot, hide) = (cfg.jot, cfg.auto_hide);
+    let (notes, hide) = (cfg.notes, cfg.auto_hide);
     let hid = app(|a| std::mem::replace(&mut a.cfg, cfg)).auto_hide;
     apply_config();
     // Only when this option changed, so that a bar put away with `hide` stays away.
     if hide != hid && !ACTIVE.get() && app(|a| a.flash.is_none() && a.questions.is_empty()) {
         unsafe { ShowWindow(BAR.get(), if hide { SW_HIDE } else { SW_SHOWNOACTIVATE }); }
     }
-    if !jot && !jot::shut() { flash("Your notes could not be saved, so they stay open") }
+    if !notes && !notes::shut() { flash("Your notes could not be saved, so they stay open") }
 }
-fn jot_is_on() -> bool {
-    let on = app(|a| a.cfg.jot);
+fn notes_are_on() -> bool {
+    let on = app(|a| a.cfg.notes);
     if !on { flash("Notes are off; turn them on in setup") }
     on
 }
@@ -750,9 +750,9 @@ fn move_notes_now(owner: HWND, usual: bool) {
         }
     };
     // Someone can go on typing while a question is open.
-    if !jot::save() && take != Take::Theirs { return complain(owner, "Your last changes could not be saved, so your notes stay where they are.") }
+    if !notes::save() && take != Take::Theirs { return complain(owner, "Your last changes could not be saved, so your notes stay where they are.") }
     if let Err(e) = s.move_notes(&to, take) { return failed(e) }
-    jot::reread();
+    notes::reread();
     reload();
     flash(&if usual { "Your notes are in the usual place again".to_owned() } else { format!("Your notes are now in {}", to.display()) });
 }
@@ -777,12 +777,12 @@ fn menu(items: &[(usize, &str)], at: POINT) -> usize {
 fn main_menu() {
     unsafe { SetForegroundWindow(BAR.get()); }
     let mut items = vec![(1, "Type a command"), (2, "New word..."), (3, "Words..."), (10, "Settings..."), (4, "Notes"), (5, "Calendar"), (0, ""), (6, "Move to corner"), (7, "Hide"), (8, "Help"), (0, ""), (9, "Quit SlickClock")];
-    if !app(|a| a.cfg.jot) { items.retain(|i| i.0 != 4) }
+    if !app(|a| a.cfg.notes) { items.retain(|i| i.0 != 4) }
     match menu(&items, cursor()) {
         1 => activate(),
         2 => builtin(Builtin::Add),
         3 => leave(Open::Words),
-        4 => builtin(Builtin::Jot),
+        4 => builtin(Builtin::Notes),
         5 => leave(Open::Calendar),
         6 => builtin(Builtin::Corner),
         7 => builtin(Builtin::Hide),
@@ -852,7 +852,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
             return BRUSH.get() as isize;
         }
         WM_HOTKEY if w == 1 => if ACTIVE.get() && GetForegroundWindow() == h { dismiss() } else { activate() },
-        WM_HOTKEY => jot::show(),
+        WM_HOTKEY => notes::show(),
         WAKE => activate(),
         MAIL => open_mail(),
         RELOAD if w == 1 => match store().words() {
@@ -917,7 +917,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
             // Compare up to the first difference, so that a shorter name is never read past its end.
             if l != 0 && wide("Environment").iter().enumerate().all(|(i, c)| *(l as *const u16).add(i) == *c) { exec::refresh_environment() }
         }
-        WM_ENDSESSION if w != 0 => { jot::save(); save_place() }
+        WM_ENDSESSION if w != 0 => { notes::save(); save_place() }
         WM_DESTROY => { RevokeDragDrop(h); PostQuitMessage(0) }
         _ => return DefWindowProcW(h, m, w, l),
     }
