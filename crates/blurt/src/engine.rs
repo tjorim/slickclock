@@ -88,11 +88,9 @@ impl Engine<'_> {
             }
         }
         if let Some(steps) = self.named_at(name, args.trim(), admin, depth) { return steps }
-        // `?cats` runs the word `?` with `cats`, when nothing is called `?cats`.
-        if args.is_empty() {
-            if let Some((mark, rest)) = punctuation_word(line) {
-                if let Some(steps) = self.named_at(mark, rest.trim(), admin, depth) { return steps }
-            }
+        // `?black cats` runs the word `?` with `black cats`, when nothing is called `?black`.
+        if let Some((mark, rest)) = punctuation_word(line) {
+            if let Some(steps) = self.named_at(mark, rest.trim(), admin, depth) { return steps }
         }
 
         let open = |target: String, params: String| {
@@ -375,6 +373,7 @@ mod tests {
         assert_eq!(opened("[?]\nFilename=https://x/?q=$W$", "?cats"), ["0:https://x/?q=cats|"]);
         assert_eq!(opened("[?]\nFilename=https://x/?q=$W$", "? cats"), ["0:https://x/?q=cats|"]);
         assert_eq!(opened(l, "?cats"), ["0:other.exe|"]);
+        assert_eq!(opened("[?]\nFilename=https://x/?q=$W$", "?black cats"), ["0:https://x/?q=black%20cats|"]);
         assert_eq!(opened("[?]\nFilename=https://x/?q=$W$", "=2*3"), ["Answer(\"=6\")"]);
         assert_eq!(opened("[.]\nFilename=dot.exe", ".hidden"), ["0:.hidden|"]);
         assert_eq!(opened("[?]\nFilename=q.exe", r"C:\x"), [r"0:C:\x|"]);

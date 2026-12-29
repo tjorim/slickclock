@@ -59,8 +59,8 @@ thread_local! {
     /// Hotkeys the hook is watching: modifiers and virtual key. None if RegisterHotKey has them.
     static HOOK_BAR: Cell<Option<(u32, u32)>> = const { Cell::new(None) };
     static HOOK_NOTES: Cell<Option<(u32, u32)>> = const { Cell::new(None) };
-    /// Swallow the next Win key-up, so the Start menu does not open.
-    static WIN_UP: Cell<bool> = const { Cell::new(false) };
+    /// The key the hook took and that is still down, so that holding it does not repeat.
+    static HELD: Cell<u32> = const { Cell::new(0) };
 }
 
 fn app<R>(f: impl FnOnce(&mut App) -> R) -> R { APP.with_borrow_mut(f) }
@@ -246,7 +246,10 @@ fn program_path(pid: u32) -> Option<PathBuf> {
         let mut n = buf.len() as u32;
         let ok = QueryFullProcessImageNameW(process, 0, buf.as_mut_ptr(), &mut n);
         CloseHandle(process);
-        (ok != 0).then(|| PathBuf::from(unwide(&buf[..n as usize])))
+        let path = PathBuf::from(unwide(&buf[..n as usize]));
+        // Store apps show in a shared host, which would not start them again.
+        let host = path.file_name().is_some_and(|f| f.eq_ignore_ascii_case("ApplicationFrameHost.exe"));
+        (ok != 0 && !host).then_some(path)
     }
 }
 
@@ -769,7 +772,11 @@ fn builtin(b: Builtin) {
             if QUITTING.replace(true) { return show_question() }
             let go = notes::save() || confirm(BAR.get(), "Your notes could not be saved. Quit anyway?");
             QUITTING.set(false);
-            if go { save_place(); unsafe { DestroyWindow(BAR.get()); } }
+            // A bar that came to the pointer is not where it belongs, and moving it there by hand saved it already.
+            if go {
+                if !app(|a| a.cfg.chase_cursor) { save_place() }
+                unsafe { DestroyWindow(BAR.get()); }
+            }
         }
         Builtin::Corner => {
             let r = rect();
@@ -1100,17 +1107,19 @@ fn watch_keys(on: bool) {
             HOOK.set(SetWindowsHookExW(WH_KEYBOARD_LL, Some(keys_hook), GetModuleHandleW(null()), 0));
         } else if !on && !HOOK.get().is_null() {
             UnhookWindowsHookEx(HOOK.replace(null_mut()));
-            WIN_UP.set(false);
+            HELD.set(0);
         }
     }
 }
 
+/// The modifiers that are down now. `down` would not do: it only knows of keys that came to this program.
 fn mods_now() -> u32 {
+    let held = |k: u16| unsafe { GetAsyncKeyState(k as i32) < 0 };
     let mut m = 0;
-    if down(VK_MENU) { m |= config::ALT }
-    if down(VK_CONTROL) { m |= config::CTRL }
-    if down(VK_SHIFT) { m |= config::SHIFT }
-    if down(VK_LWIN) || down(VK_RWIN) { m |= config::WIN }
+    if held(VK_MENU) { m |= config::ALT }
+    if held(VK_CONTROL) { m |= config::CTRL }
+    if held(VK_SHIFT) { m |= config::SHIFT }
+    if held(VK_LWIN) || held(VK_RWIN) { m |= config::WIN }
     m
 }
 
@@ -1118,24 +1127,36 @@ fn hits(want: Option<(u32, u32)>, key: u32) -> bool {
     want.is_some_and(|(mods, vk)| vk == key && mods_now() == mods)
 }
 
+/// Press and release a key that means nothing. Windows then does not see Win or Alt as pressed on their own, which
+/// would open the Start menu or a program's menu, and lets this program come to the front. The modifiers themselves
+/// are left alone: a swallowed release would leave them stuck down.
+fn tap_nothing() {
+    unsafe {
+        let mut keys: [INPUT; 2] = std::mem::zeroed();
+        for (k, flags) in keys.iter_mut().zip([0, KEYEVENTF_KEYUP]) {
+            k.r#type = INPUT_KEYBOARD;
+            k.Anonymous.ki = KEYBDINPUT { wVk: 0xE8, wScan: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 };
+        }
+        SendInput(2, keys.as_ptr(), size_of::<INPUT>() as i32);
+    }
+}
+
 unsafe extern "system" fn keys_hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
-        let k = &*(l as *const KBDLLHOOKSTRUCT);
-        let down = w as u32 == WM_KEYDOWN || w as u32 == WM_SYSKEYDOWN;
-        let up = w as u32 == WM_KEYUP || w as u32 == WM_SYSKEYUP;
-        if WIN_UP.get() && up && (k.vkCode == VK_LWIN as u32 || k.vkCode == VK_RWIN as u32) {
-            WIN_UP.set(false);
+        let key = (*(l as *const KBDLLHOOKSTRUCT)).vkCode;
+        if matches!(w as u32, WM_KEYUP | WM_SYSKEYUP) && HELD.get() == key {
+            HELD.set(0);
             return 1;
         }
-        if down && hits(HOOK_BAR.get(), k.vkCode) {
-            if mods_now() & config::WIN != 0 { WIN_UP.set(true) }
-            PostMessageW(BAR.get(), WM_HOTKEY, 1, 0);
-            return 1;
-        }
-        if down && hits(HOOK_NOTES.get(), k.vkCode) {
-            if mods_now() & config::WIN != 0 { WIN_UP.set(true) }
-            PostMessageW(BAR.get(), WM_HOTKEY, 2, 0);
-            return 1;
+        if matches!(w as u32, WM_KEYDOWN | WM_SYSKEYDOWN) {
+            let id = if hits(HOOK_BAR.get(), key) { 1 } else if hits(HOOK_NOTES.get(), key) { 2 } else { 0 };
+            if id != 0 {
+                if HELD.replace(key) != key {
+                    tap_nothing();
+                    PostMessageW(BAR.get(), WM_HOTKEY, id, 0);
+                }
+                return 1;
+            }
         }
     }
     CallNextHookEx(HOOK.get(), code, w, l)
