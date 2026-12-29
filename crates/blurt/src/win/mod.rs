@@ -834,8 +834,9 @@ fn menu(items: &[(usize, &str)], at: POINT) -> usize {
 }
 fn main_menu() {
     unsafe { SetForegroundWindow(BAR.get()); }
-    let mut items = vec![(1, "Type a command"), (2, "New word..."), (3, "Words..."), (10, "Settings..."), (4, "Notes"), (5, "Calendar"), (0, ""), (6, "Move to corner"), (7, "Hide"), (8, "Help"), (0, ""), (9, "Quit SlickClock")];
+    let mut items = vec![(1, "Type a command"), (2, "New word..."), (3, "Words..."), (10, "Settings..."), (4, "Notes"), (5, "Calendar"), (0, ""), (11, "Move"), (6, "Move to corner"), (7, "Hide"), (8, "Help"), (0, ""), (9, "Quit SlickClock")];
     if !app(|a| a.cfg.notes) { items.retain(|i| i.0 != 4) }
+    if app(|a| a.cfg.locked) { items.retain(|i| i.0 != 11) }
     match menu(&items, cursor()) {
         1 => activate(),
         2 => builtin(Builtin::Add),
@@ -847,7 +848,17 @@ fn main_menu() {
         8 => builtin(Builtin::Help),
         9 => builtin(Builtin::Quit),
         10 => builtin(Builtin::Setup),
+        11 => start_move(),
         _ => {}
+    }
+}
+/// Windows' own move mode: arrow keys move, Enter accepts, Esc cancels. The place is saved as after a drag.
+fn start_move() {
+    if app(|a| a.cfg.locked) { return }
+    unsafe {
+        ShowWindow(BAR.get(), SW_SHOW);
+        SetForegroundWindow(BAR.get());
+        SendMessageW(BAR.get(), WM_SYSCOMMAND, SC_MOVE as usize, 0);
     }
 }
 fn below_bar() -> POINT { let r = rect(); POINT { x: r.left + px(STRIPE), y: r.bottom } }
@@ -932,6 +943,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         WM_ACTIVATE => if w & 0xFFFF == 0 { rest() } else { wake_edit() },
         WM_LBUTTONDOWN => activate(),
         WM_RBUTTONUP | WM_NCRBUTTONUP | WM_CONTEXTMENU => main_menu(),
+        WM_KEYDOWN if w as u16 == VK_APPS || w as u16 == VK_F10 && down(VK_SHIFT) => main_menu(),
         WM_TIMER if w == QUEUE => pump(),
         WM_TIMER => {
             let mut last = app(|a| a.cpu_last);
@@ -1069,6 +1081,8 @@ fn key(k: u16) -> bool {
         VK_DELETE if ctrl && shift => { app(|a| a.history.clear()); save_history(); set_text(e, ""); flash("History cleared") }
         VK_DELETE if ctrl => { app(|a| a.history.remove(&t)); save_history(); set_text(e, "") }
         VK_F1 => { rest(); leave(Open::Help) }
+        VK_APPS => main_menu(),
+        VK_F10 if shift => main_menu(),
         VK_A if ctrl && !alt => put(&t, 0, t.chars().count()),
         VK_C if ctrl && !alt && t.starts_with('=') && { let c = caret(&t); c.0 == c.1 } => { set_clipboard(BAR.get(), &t[1..]); }
         VK_T if ctrl && !alt => put_end(&complete::transpose(&t)),
