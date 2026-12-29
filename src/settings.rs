@@ -531,7 +531,7 @@ impl State {
             field(DIR, "Start in folder", "", Some('t'), &w.dir),
             field(NOTE, "Notes", "Shown in the list, and when the word asks for input.", Some('s'), &w.notes),
             choice(set(WINDOW, "Window", "", Some('d')), &[Show::Normal, Show::Minimized, Show::Maximized], &w.show, |s| format!("{s:?}")),
-            switch(set(ADMIN, "Run as administrator", "", Some('u')), w.admin),
+            choice(set(ADMIN, "Run as", "Windows asks for an account when this is Another user.", Some('u')), &["Current user", "Administrator", "Another user"], &run_as(w), |s| (*s).to_owned()),
             Row::Buttons(vec![
                 Setting { enabled: saved && self.on.bar, ..set(TRY, "Try it", "", Some('y')) },
                 Setting { enabled: saved, ..set(CLONE, "Clone word", "", None) },
@@ -715,14 +715,6 @@ impl State {
                 self.on.bar = on;
                 return Some(Ask::Bar(on));
             }
-            Change::Switch { id: ADMIN, on } => {
-                self.draft.now.admin = on;
-                // Drop SlickRun's line, or reading the word later would turn the switch on again.
-                if !on {
-                    self.draft.now.extra.retain(|(k, _)| !k.eq_ignore_ascii_case("UseRunAs"));
-                }
-                return Some(Ask::SaveSoon);
-            }
             Change::Switch { id, on } => match id {
                 STAY => ("auto_hide", flag(!on)),
                 TOP => ("stay_on_top", flag(on)),
@@ -738,6 +730,10 @@ impl State {
             },
             Change::Choice { id: WINDOW, index } => {
                 self.draft.now.show = [Show::Normal, Show::Minimized, Show::Maximized].get(index).copied()?;
+                return Some(Ask::SaveSoon);
+            }
+            Change::Choice { id: ADMIN, index } => {
+                self.draft.now.set_run_as(index == 1, index == 2);
                 return Some(Ask::SaveSoon);
             }
             Change::Choice { id, index } => {
@@ -868,6 +864,10 @@ fn values(o: &Config) -> Vec<(&'static str, String)> {
 /// Whether the option can be saved like this.
 fn valid(key: &str, value: &str) -> bool {
     !key.ends_with("hotkey") || config::hotkey(value).is_some()
+}
+
+fn run_as(w: &Word) -> &'static str {
+    if w.admin { "Administrator" } else if w.other_user { "Another user" } else { "Current user" }
 }
 
 fn sources(s: Sources) -> String {
@@ -1169,8 +1169,8 @@ mod tests {
         for page in s.pages() {
             for row in page.rows {
                 let change = match &row {
-                    Row::Switch { of, on } if ![BAR, ADMIN].contains(&of.id) => Change::Switch { id: of.id, on: !on },
-                    Row::Choice { of, selected, .. } if of.id != WINDOW => {
+                    Row::Switch { of, on } if of.id != BAR => Change::Switch { id: of.id, on: !on },
+                    Row::Choice { of, selected, .. } if ![WINDOW, ADMIN].contains(&of.id) => {
                         assert!(selected.is_some(), "{}", of.title);
                         Change::Choice { id: of.id, index: usize::from(*selected == Some(0)) }
                     }
@@ -1196,8 +1196,8 @@ mod tests {
     fn turning_administrator_off_drops_slickruns_key() {
         let mut s = state("", "[np]\nFilename=notepad.exe\nUseRunAs=-1");
         s.changed(Change::Press { id: ITEM });
-        assert!(matches!(find(&s, ADMIN), Row::Switch { on: true, .. }));
-        assert_eq!(s.changed(Change::Switch { id: ADMIN, on: false }), Some(Ask::SaveSoon));
+        assert!(matches!(find(&s, ADMIN), Row::Choice { selected: Some(1), .. }));
+        assert_eq!(s.changed(Change::Choice { id: ADMIN, index: 0 }), Some(Ask::SaveSoon));
         assert!(s.flush());
         FILE.with_borrow(|w| {
             assert!(!w[0].admin);
@@ -1208,13 +1208,27 @@ mod tests {
     }
 
     #[test]
+    fn another_user_survives_export_and_import() {
+        let mut s = state("", "[np]\nFilename=notepad.exe\nRunAsAny=-1");
+        s.changed(Change::Press { id: ITEM });
+        assert!(matches!(find(&s, ADMIN), Row::Choice { selected: Some(2), .. }));
+        assert!(s.flush());
+        let pack = blurt::words::serialize(&FILE.with_borrow(Vec::clone));
+        let again = blurt::words::parse(&pack);
+        assert!(again[0].other_user && !again[0].admin);
+        assert_eq!(s.changed(Change::Choice { id: ADMIN, index: 1 }), Some(Ask::SaveSoon));
+        assert!(s.flush());
+        FILE.with_borrow(|w| assert!(w[0].admin && !w[0].other_user));
+    }
+
+    #[test]
     fn a_clone_is_a_new_word_without_the_name_or_id() {
         let mut s = state("", "[g]\nFilename=https://x/?q=$W$\nGUID={1}\nNotes=Search\nBlurtAdmin=1");
         s.changed(Change::Press { id: ITEM });
         assert_eq!(s.changed(Change::Press { id: CLONE }), Some(Ask::Go(Place { page: WORDS_PAGE, field: NAME })));
         again(&mut s);
         assert_eq!((field(&s, NAME).0.as_str(), field(&s, TARGET).0.as_str(), field(&s, NOTE).0.as_str()), ("", "https://x/?q=$W$", "Search"));
-        assert!(matches!(find(&s, ADMIN), Row::Switch { on: true, .. }));
+        assert!(matches!(find(&s, ADMIN), Row::Choice { selected: Some(1), .. }));
         typed(&mut s, NAME, "web");
         typed(&mut s, NOTE, "Look up");
         assert!(s.flush());

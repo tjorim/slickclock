@@ -147,6 +147,7 @@ pub const TOPICS: [Topic; 18] = [
             ("", "A word asks for input if it has $W$ or $I$. Two words with the same name both run."),
             ("", "The list on the Words page says which words share a name. Type same name in Find a word to see only those."),
             ("Clone word", "On the Words page, makes a copy of the word without its name. Give the copy a name to save it."),
+            ("Run as", "Current user, Administrator, or Another user. Another user asks Windows for the account."),
         ],
     ),
     topic(
@@ -178,7 +179,7 @@ pub const TOPICS: [Topic; 18] = [
         &[
             ("", "The Words page can import SlickRun word packs (.qrs) and libraries (.srl), and export your own words."),
             ("", "While something is typed in Find a word, Export writes only the words that are listed. export in the bar still writes every word."),
-            ("", "A word that SlickRun ran as administrator keeps that, until you turn Run as administrator off."),
+            ("", "A word that SlickRun ran as administrator or as another user keeps that choice."),
             ("", "If a pack has names you already use, SlickClock asks once whether to keep yours, use the imported ones, or keep both."),
             ("", "words-backup.qrs has your words from before the last import. To get them back, import that file."),
         ],

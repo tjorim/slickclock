@@ -24,7 +24,7 @@ pub enum Action {
     AutoHide(bool),
     /// If `typed` is set, the line matched no word: when opening fails, try `Engine::fallback` with it.
     /// `word` is the word that asked for this, if one did.
-    Open { target: String, params: String, dir: String, show: Show, admin: bool, typed: Option<String>, word: Option<Box<Word>> },
+    Open { target: String, params: String, dir: String, show: Show, admin: bool, other_user: bool, typed: Option<String>, word: Option<Box<Word>> },
     Copy(String),
     CopyFile(String),
     System(System),
@@ -96,7 +96,7 @@ impl Engine<'_> {
         }
 
         let open = |target: String, params: String| {
-            now(Action::Open { target, params, dir: String::new(), show: Show::Normal, admin, typed: Some(line.to_owned()), word: None })
+            now(Action::Open { target, params, dir: String::new(), show: Show::Normal, admin, other_user: false, typed: Some(line.to_owned()), word: None })
         };
         if let Some(url) = self.as_url(line) { return open(url, String::new()) }
         let expanded = self.fill(line, None, false);
@@ -114,6 +114,7 @@ impl Engine<'_> {
 
     fn word_at(&self, w: &Word, args: &str, admin: bool, depth: u32) -> Vec<Step> {
         let admin = admin || w.admin;
+        let other_user = !admin && w.other_user;
         if args.is_empty() && w.wants_input() { return now(Action::Ask(Box::new(w.clone()), admin)) }
         let macro_name = w.target.trim().to_lowercase();
         let fill = |s: &str, url: bool| self.fill(s, Some(args), url);
@@ -150,6 +151,7 @@ impl Engine<'_> {
                     dir: fill(&w.dir, false),
                     show: w.show,
                     admin,
+                    other_user,
                     typed: None,
                     word: Some(Box::new(w.clone())),
                 }
@@ -345,6 +347,10 @@ mod tests {
         };
         assert_eq!(word("[x]\nFilename=x.exe", "x"), Some("x".into()));
         assert_eq!(word("", "x.exe"), None);
+        match run("[x]\nFilename=x.exe\nRunAsAny=-1", "x").remove(0).action {
+            Action::Open { other_user, admin, .. } => assert!(other_user && !admin),
+            a => panic!("{a:?}"),
+        }
     }
     #[test]
     fn unknown_lines() {
