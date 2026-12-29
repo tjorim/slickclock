@@ -1,4 +1,5 @@
-//! SlickClock's page in the settings window, which is the clock's. This runs on the clock's thread, so what
+//! SlickClock's part of the settings window, which is the clock's: the page for the command bar, and the switch on
+//! top of the Clock page. This runs on the clock's thread, so what
 //! is on comes in through `SHOWN`, and what people click goes out as `News` for the main thread.
 use crate::app::{News, tell};
 use blurt::win as bar;
@@ -75,25 +76,14 @@ impl Container for Pages {
 
     fn pages(&mut self) -> Vec<ContainerPage> {
         let (on, options) = (shown(), self.options());
-        let switch = |id, title: &str, hint: &str, key, on, enabled| Row::Switch {
-            id,
-            title: title.into(),
-            hint: hint.into(),
-            key,
-            on,
-            enabled,
-        };
         let rows = vec![
-            Row::Heading("Features".into()),
-            switch(CLOCK, "Taskbar clock", "Takes the place of the Windows clock. The pages below set it up.", 't', on.clock, true),
-            switch(BAR, "Command bar", "Type a word and press Enter to open a program, file or web page.", 'b', on.bar, true),
-            Row::Heading("Command bar".into()),
-            switch(NOTES, "Notes", "Jot, a notepad that saves as you type. Turning it off keeps your notes.", 'n', options.notes, on.bar),
+            switch(BAR, "Command bar", "Type a word and press Enter to open a program, file or web page.", Some('b'), on.bar, true),
+            switch(NOTES, "Notes", "Jot, a notepad that saves as you type. Turning it off keeps your notes.", Some('n'), options.notes, on.bar),
             switch(
                 STAY,
                 "Show the time and CPU between commands",
                 "When off, the bar is hidden until you press its hotkey.",
-                's',
+                Some('s'),
                 options.stay,
                 on.bar,
             ),
@@ -106,10 +96,14 @@ impl Container for Pages {
                 enabled: on.bar,
             },
         ];
-        vec![ContainerPage { title: "SlickClock".into(), icon: Icon::Program, rows }]
+        vec![ContainerPage { title: "Command bar".into(), icon: Icon::Program, rows }]
     }
 
-    fn changed(&mut self, _page: usize, change: Change) {
+    fn clock_switch(&mut self) -> Option<Row> {
+        Some(switch(CLOCK, "Taskbar clock", "When off, the Windows clock is back.", None, shown().clock, true))
+    }
+
+    fn changed(&mut self, change: Change) {
         // Show the new state at once. The main thread corrects it if it turns out otherwise.
         let mut now = shown();
         let news = match change {
@@ -137,4 +131,8 @@ impl Container for Pages {
         self.read = Some(Instant::now());
         tell(self.host, news);
     }
+}
+
+fn switch(id: u16, title: &str, hint: &str, key: Option<char>, on: bool, enabled: bool) -> Row {
+    Row::Switch { id, title: title.into(), hint: hint.into(), key, on, enabled }
 }
