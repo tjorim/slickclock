@@ -5,7 +5,7 @@
 //! computer may change them too.
 use crate::{config::{pairs, Config}, words::{self, Word}};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::{fs, io, path::{Path, PathBuf}, sync::Mutex, time::SystemTime};
+use std::{fs, io, path::{Path, PathBuf}, sync::{Mutex, MutexGuard}, time::SystemTime};
 
 /// Goes up when an older SlickClock could no longer read the files correctly.
 const VERSION: u32 = 1;
@@ -52,9 +52,10 @@ pub struct Store { dir: PathBuf }
 
 static LOCK: Mutex<()> = Mutex::new(());
 fn locked<R>(f: impl FnOnce() -> R) -> R {
-    let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = hold(&LOCK);
     f()
 }
+fn hold<T>(m: &Mutex<T>) -> MutexGuard<'_, T> { m.lock().unwrap_or_else(|e| e.into_inner()) }
 
 impl Store {
     pub fn new(dir: PathBuf) -> Self { Self { dir } }
@@ -169,7 +170,7 @@ impl Store {
         self.change_settings(|s| s.options.notes_file = name.into())
     }
     pub fn history(&self) -> io::Result<String> { Ok(read(&self.file("history.txt"))?.unwrap_or_default()) }
-    pub fn save_history(&self, text: &str) -> io::Result<()> { self.save(&self.file("history.txt"), text) }
+    fn save_history(&self, text: &str) -> io::Result<()> { self.save(&self.file("history.txt"), text) }
 
     /// Before version 0.3 the bar kept its files in `blurt`, and SlickClock its switches in `slickclock.ini`. Copy
     /// what is there and leave the old files alone. This happens once: `settings.json` is written last and
@@ -205,6 +206,65 @@ impl Store {
             }
             self.save(&self.settings_file(), &json(&s)?)
         })
+    }
+}
+
+/// The only way to write the history. With `later` nobody has to wait for a slow disk.
+pub struct HistorySaver {
+    /// Held during a write, so that an older text never lands on a newer one.
+    writing: Mutex<()>,
+    waiting: Mutex<Waiting>,
+}
+struct Waiting {
+    text: Option<String>,
+    /// There is a thread that will look here again.
+    helped: bool,
+}
+impl HistorySaver {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Self { Self { writing: Mutex::new(()), waiting: Mutex::new(Waiting { text: None, helped: false }) } }
+
+    /// Start writing now, on another thread. A newer text takes the place of one that still waits. `failed` can be
+    /// called on that thread.
+    pub fn later(&'static self, store: &Store, text: String, failed: impl Fn() + Clone + Send + 'static) {
+        {
+            let mut w = hold(&self.waiting);
+            w.text = Some(text);
+            if std::mem::replace(&mut w.helped, true) { return }
+        }
+        let (there, tell) = (Store::new(store.dir.clone()), failed.clone());
+        let help = std::thread::Builder::new().spawn(move || while let Some(done) = self.next(&there) { if done.is_err() { tell() } });
+        if help.is_err() {
+            hold(&self.waiting).helped = false;
+            if self.finish(store).is_err() { failed() }
+        }
+    }
+    /// For the thread: write what waits. None if there is nothing, and then the thread must end.
+    fn next(&self, store: &Store) -> Option<io::Result<()>> {
+        let _guard = hold(&self.writing);
+        let text = {
+            let mut w = hold(&self.waiting);
+            w.helped = w.text.is_some();
+            w.text.take()?
+        };
+        Some(store.save_history(&text))
+    }
+    /// Come back once everything given to `later` was written.
+    pub fn finish(&self, store: &Store) -> io::Result<()> {
+        let _guard = hold(&self.writing);
+        let text = hold(&self.waiting).text.take();
+        text.map_or(Ok(()), |t| store.save_history(&t))
+    }
+    /// Write this before coming back, and drop what waits: it is older.
+    pub fn now(&self, store: &Store, text: &str) -> io::Result<()> {
+        let _guard = hold(&self.writing);
+        let old = hold(&self.waiting).text.take();
+        let done = store.save_history(text);
+        if done.is_err() {
+            let mut w = hold(&self.waiting);
+            w.text = w.text.take().or(old);
+        }
+        done
     }
 }
 
@@ -440,6 +500,72 @@ mod tests {
         assert!(!s.settings().unwrap().options.notes_file.is_empty());
         s.move_notes(&s.usual_notes_file(), Take::Theirs).unwrap();
         assert_eq!(s.notes().unwrap(), "mine");
+    }
+
+    fn saver() -> &'static HistorySaver { Box::leak(Box::new(HistorySaver::new())) }
+
+    #[test]
+    fn history_does_not_wait_for_the_disk() {
+        let t = Temp::new("later");
+        let (s, h) = (t.store(), saver());
+        // A write that takes long.
+        let disk = hold(&h.writing);
+        for line in ["a", "b", "c"] { h.later(&s, line.into(), || panic!()) }
+        assert_eq!(s.history().unwrap(), "");
+        drop(disk);
+        h.finish(&s).unwrap();
+        assert_eq!(s.history().unwrap(), "c");
+        // The thread ends, and the next text gets a new one.
+        while hold(&h.waiting).helped { std::thread::yield_now() }
+        h.later(&s, "d".into(), || panic!());
+        while hold(&h.waiting).helped { std::thread::yield_now() }
+        assert_eq!(s.history().unwrap(), "d");
+    }
+
+    #[test]
+    fn cleared_history_stays_cleared() {
+        let t = Temp::new("clear");
+        let (s, h) = (t.store(), saver());
+        for i in 0..100 {
+            h.later(&s, format!("secret {i}"), || panic!());
+            h.now(&s, "").unwrap();
+            assert_eq!(s.history().unwrap(), "");
+        }
+        while hold(&h.waiting).helped { std::thread::yield_now() }
+        assert_eq!(s.history().unwrap(), "");
+    }
+
+    #[test]
+    fn history_keeps_the_newest_text() {
+        let t = Temp::new("newest");
+        let (s, h) = (t.store(), saver());
+        for i in 0..300 {
+            h.later(&s, i.to_string(), || panic!());
+            if i % 7 == 0 {
+                h.finish(&s).unwrap();
+                assert_eq!(s.history().unwrap(), i.to_string());
+            }
+        }
+        h.finish(&s).unwrap();
+        assert_eq!(s.history().unwrap(), "299");
+    }
+
+    #[test]
+    fn history_that_cannot_be_saved_is_reported() {
+        let t = Temp::new("full");
+        let (s, h) = (t.store(), saver());
+        // A folder is in the way.
+        fs::create_dir_all(s.file("history.txt")).unwrap();
+        let (send, came) = std::sync::mpsc::channel();
+        h.later(&s, "a".into(), move || send.send(()).unwrap());
+        came.recv_timeout(std::time::Duration::from_secs(10)).unwrap();
+        // Clearing fails too, and must not lose the line that was still to be written.
+        while hold(&h.waiting).helped { std::thread::yield_now() }
+        hold(&h.waiting).text = Some("b".into());
+        h.now(&s, "").unwrap_err();
+        fs::remove_dir(s.file("history.txt")).unwrap();
+        h.finish(&s).unwrap();
+        assert_eq!(s.history().unwrap(), "b");
     }
 
     #[test]
