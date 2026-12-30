@@ -97,7 +97,8 @@ pub fn matching(words: &[Word], marks: &[String], text: &str) -> Vec<usize> {
     let has = |s: &str| s.to_lowercase().contains(&text);
     let mut found: Vec<usize> =
         (0..words.len()).filter(|i| [&words[*i].name, &words[*i].notes, &words[*i].target, &marks[*i]].into_iter().any(|s| has(s))).collect();
-    found.sort_by_key(|i| {
+    // Settings asks for this after every message, so each name is lowercased only once.
+    found.sort_by_cached_key(|i| {
         let w = &words[*i];
         (!w.aliases().any(|a| a.to_lowercase().starts_with(&text)), w.name.to_lowercase())
     });
@@ -157,6 +158,9 @@ mod tests {
         assert_eq!(find(""), [2, 0, 1, 3]);
         assert_eq!(find(" B"), [0, 3, 2]);
         assert!(find("zz").is_empty());
+        // Those with the same name stay in the order of the file.
+        let words = [word("b", "1"), word("A", "2"), word("B", "3"), word("a", "4"), word("b", "5")];
+        assert_eq!(matching(&words, &marks(&words), ""), [1, 3, 0, 2, 4]);
     }
 
     #[test]

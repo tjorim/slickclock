@@ -162,6 +162,8 @@ struct State {
     trouble: String,
     read: Option<Instant>,
     fonts: Vec<String>,
+    /// Whether there are words of SlickRun to import.
+    slickrun: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -333,6 +335,7 @@ impl State {
         if self.fonts.is_empty() {
             self.fonts = files::fonts();
         }
+        self.slickrun = files::has_slickrun();
     }
 
     fn flush(&mut self) -> bool {
@@ -672,7 +675,7 @@ impl State {
                 !o.auto_hide,
             )),
         ];
-        if files::has_slickrun() {
+        if self.slickrun {
             parts.push(Part::Row(Row::Button {
                 of: Setting { enabled: bar, ..set(IMPORT, "Words from SlickRun", "Bring your own words over.", Some('i')) },
                 label: "Import\u{2026}".into(),
@@ -1211,6 +1214,10 @@ mod tests {
                 }
             }
         }
+        let import = |s: &State| s.guide().steps.iter().flat_map(|s| &s.parts).any(|p| matches!(p, Part::Row(row) if row.settings()[0].id == IMPORT));
+        assert!(import(&s));
+        s.slickrun = false;
+        assert!(!import(&s));
         assert_eq!(s.changed(Change::Switch { id: NOTES, on: true }), Some(Ask::SaveSoon));
         assert!(s.wanted().notes);
         s.on = Shown { clock: false, bar: false };
