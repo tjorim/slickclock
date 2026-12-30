@@ -1,9 +1,11 @@
 # Plan
 
-## Rules
+## Product direction
 
-- Fix and improve the clock in ElevenClock-rs and the bar in `crates/blurt`. SlickClock only joins them.
-- ElevenClock-rs keeps working on its own. The command bar is only part of SlickClock.
+Make SlickClock the flagship and the recommended download. Keep ElevenClock-rs available on its own
+and bring back standalone Blurt. Build all three from one Rust workspace in the SlickClock repository.
+Until the clock moves here, keep clock fixes in ElevenClock-rs and bar fixes in `crates/blurt`.
+Worktime stays a separate application with an optional integration.
 
 ## 1. Safe to use every day
 
@@ -86,7 +88,7 @@ takes a change in ElevenClock-rs first, and Settings runs on the clock's thread 
 Do this after the open pull requests are merged and SlickClock has been tried on real Windows.
 
 - [ ] A crate with the controls, layout, drawing, keyboard, screen reader support and the window itself, and nothing
-      about clocks. It starts in the ElevenClock-rs repository, because the clock also has to work on its own.
+      about clocks. All three applications should be able to use it without depending on the clock.
 - [ ] The list of controls and the window code no longer name the clock's own pages
 - [ ] The clock's settings, SlickClock's pages and the welcome guide use it, and look and work as before
 - [ ] Settings no longer needs the clock's thread
@@ -94,6 +96,50 @@ Do this after the open pull requests are merged and SlickClock has been tried on
 
 Keep the shared window crate independent of plugins. Try the [extension ideas](#plugins-integrations-and-the-marketplace)
 in SlickClock before settling on a public API.
+
+## 6. One workspace, three official builds
+
+| Download | Included by default |
+| --- | --- |
+| SlickClock | Clock, calendar, command bar, words, calculator and optional Notes |
+| ElevenClock-rs | Taskbar clock and calendar |
+| Blurt | Command bar, words, calculator and optional Notes |
+
+### Shared code and feature selection
+
+- [ ] Bring ElevenClock-rs into this workspace, preserving history, licences and attribution. Replace the
+      pinned Git dependency with local crates once the standalone clock builds here.
+- [ ] Keep a small entry point under `apps/` for each product. Share the clock, calendar, launcher,
+      Notes, Settings and Windows support code under `crates/`. Give the existing Blurt library a
+      distinct package name so `blurt` can name the standalone application.
+- [ ] Select components at build time with optional dependencies and Cargo features. Verify that
+      ElevenClock-rs builds without the launcher and Blurt without the taskbar clock. Decide separately
+      whether to offer the calendar in Blurt and timers, integrations or stores in either standalone build.
+- [ ] Let people switch included components on and off at runtime. Offer clock only, launcher only,
+      both or custom in SlickClock's guide. Hide unavailable settings and keep disabled components idle.
+
+### Moving between applications
+
+- [ ] Share component settings and user data, keeping startup choices and enabled components in a
+      profile per application. Migrate existing installations with a backup. Keep portable data local.
+- [ ] Coordinate ownership of the clock, launcher, hotkeys and shared files. If another application
+      already runs a component, explain which one owns it and keep the remaining components usable.
+- [ ] Test installing both standalone apps, switching to SlickClock and switching back. Check that
+      clock presets, words, aliases and Notes survive without duplicate hotkeys or lost edits.
+
+### Building and distributing each flavour
+
+- [ ] In CI, build each package separately with `cargo build --release -p slickclock`,
+      `cargo build --release -p elevenclock-rs` and `cargo build --release -p blurt`. Run tests for each package and the
+      workspace together. Track binary size, startup and idle resource use for each flavour.
+- [ ] Produce signed installers and portable ZIPs from one commit in a coordinated release. Give each
+      application its own name, icon, executable, installer identity and update channel. Test that an
+      update stays on the installed flavour.
+- [ ] Offer all three downloads on one site with a feature comparison and migration instructions.
+      Point existing project pages to the matching standalone downloads.
+- [ ] Offer a managed distribution with company policy and private stores. Prefer configuring the
+      standard build where possible. If needed, use a build manifest for custom branding and component
+      selection. Consider Lite, kiosk and developer builds only when there is demand and CI coverage.
 
 ## Before sharing it
 
