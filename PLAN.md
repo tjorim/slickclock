@@ -2,22 +2,44 @@
 
 ## Product direction
 
-Make SlickClock the flagship and the recommended download. Keep ElevenClock-rs available on its own
-and bring back standalone Blurt. Build all three from one Rust workspace in the SlickClock repository.
-Keep the public ElevenClock-rs repository and rename it to SlickClock after importing SlickClock's history.
-Until then, keep clock fixes in ElevenClock-rs and bar fixes in `crates/blurt`.
-Worktime stays a separate application with an optional integration.
+The first priority is a fast, reliable Windows 11 clock. People in manufacturing, planning and
+logistics need to see the ISO week date (`YYWW.D`) at a glance, including around New Year.
+
+| Project | Role | Where the work belongs |
+| --- | --- | --- |
+| [ElevenClock-rs](https://github.com/tjorim/ElevenClock-rs) | Primary project, with its own releases and managed deployment | Clock, calendar, installer and updates in its existing repository |
+| Blurt | Small standalone SlickRun alternative | Command bar, words, calculator and Notes in `crates/blurt` here |
+| SlickClock | Public experiment combining the two | Try features that benefit from having both the clock and bar in one program |
+
+Keep the repositories separate. There is no planned merger, rename or coordinated 1.0 release.
+Worktime also stays independent. The sections on the combined interface below describe SlickClock only.
+
+### ElevenClock-rs priorities
+
+- [ ] Complete the managed package assessment and test installation, offline startup from the local
+      cache, upgrades and rollback on Windows 11. Check migration from portable and older managed copies.
+- [ ] Let IT control managed updates independently of public releases. Show who manages updates and
+      test moving from a newer portable version to an older approved build without losing settings.
+- [ ] Check the ISO week year, week 53 and Monday through Sunday numbering in the clock, calendar and
+      copied dates. For example, 1 January 2021 must read `2053.5` and 4 January must read `2101.1`.
+- [ ] Test Explorer restarts, sleep, docking and mixed display scaling. Track crashes, startup time,
+      memory and idle CPU use between releases.
+- [ ] Document support, diagnostics, recovery and release steps so another maintainer can help.
+      Use feedback from people doing shift planning and scheduling to prioritise calendar changes.
+
+Keep launcher code, plugin runtimes and marketplace connections out of the managed clock.
+A SlickClock experiment must never be a prerequisite for a clock fix or release.
 
 ## 1. Safe to use every day
 
-- [ ] Try it on real Windows 11, with one and several screens
+- [ ] Try SlickClock on real Windows 11, with one and several screens
 - [x] Start at sign-in once, from the settings window
 - [x] Turn off the clock's update check, which looks for ElevenClock-rs releases
 - [x] Settings, words and notes in SlickClock's own folder, as JSON and plain text. The clock's settings stay shared
       with ElevenClock-rs.
-- [ ] Build on GitHub. The workflow is there; GitHub refuses to start it until the account's billing is fixed.
+- [ ] Verify the Windows build and smoke tests on GitHub Actions for both executables.
 
-## 2. One program
+## 2. The combined SlickClock interface
 
 - [x] One tray icon and menu instead of two
 - [x] Switches for the clock and the command bar
@@ -39,7 +61,7 @@ Worktime stays a separate application with an optional integration.
 
 ### One look
 
-Blurt's own windows go, one round at a time.
+SlickClock uses the shared Settings window. Standalone Blurt keeps its own small dialogs.
 
 - [x] Setup, new words and the word list are the Words page. `cal` opens the clock's calendar.
 - [x] The Words page has the list beside the selected word, as Blurt's own window does
@@ -84,9 +106,9 @@ Modelled on Worktime's. It comes after the settings window, because it shows the
 
 ## 5. A crate for windows
 
-First step before any new feature. The settings window is part of the clock, so whatever SlickClock needs in it
-takes a change in ElevenClock-rs first, and Settings runs on the clock's thread even when the clock is off.
-Do this after the open pull requests are merged and SlickClock has been tried on real Windows.
+SlickClock currently runs Settings on the clock thread even when the clock is off. Consider extracting
+shared controls once Windows testing shows where sharing helps. Keep standalone Blurt buildable
+without the clock UI and let ElevenClock-rs ship fixes on its own schedule.
 
 - [ ] A crate with the controls, layout, drawing, keyboard, screen reader support and the window itself, and nothing
       about clocks. All three applications should be able to use it without depending on the clock.
@@ -98,84 +120,40 @@ Do this after the open pull requests are merged and SlickClock has been tried on
 Keep the shared window crate independent of plugins. Try the [extension ideas](#plugins-integrations-and-the-marketplace)
 in SlickClock before settling on a public API.
 
-## 6. One workspace, three official builds
+## 6. Standalone Blurt and SlickClock
 
-| Download | Included by default |
-| --- | --- |
-| SlickClock | Clock, calendar, command bar, words, calculator and optional Notes |
-| ElevenClock-rs | Taskbar clock and calendar |
-| Blurt | Command bar, words, calculator and optional Notes |
+### Repository history
 
-### Repository migration
+- [x] Verify the eight commits on Blurt's main branch against their imported copies. Each file tree,
+      author and timestamp matched. The import changed commit IDs and did not retain signatures.
+      SlickClock merge `c55e71b` brought in the tree from Blurt `c00ed0e` as `crates/blurt`.
+- [x] Make SlickClock public. Back up the original Blurt repository, release files and GitHub records,
+      verify the Git backup can be restored, then delete the original repository.
 
-The order is Blurt → SlickClock → ElevenClock-rs. The existing public repository keeps its issues,
-pull requests, releases and contributors. The two private repositories keep their own GitHub records.
+### Standalone build
 
-1. **Verify the Blurt import.** Compare all eight original commits with their counterparts under
-   `crates/blurt`. The hashes changed during import, so check the changes and attribution before
-   importing anything again. Record the mapping for future reference.
-2. **Prepare privately.** Back up all three repositories and verify the backups can be restored.
-   Inventory branches, tags, release assets, issues and pull requests separately. Review the full
-   history intended for publication for secrets and private information. Resolve Blurt's licensing
-   and preserve existing licences and credits before publishing.
-3. **Rehearse the merge.** In a private copy of ElevenClock-rs, import SlickClock's reviewed history
-   with authorship and dates intact. Resolve conflicting tags and paths, use local clock crates and
-   test all three builds and upgrades. Bring across any intervening changes before merging publicly.
-4. **Rename in order.** Rename private `tjorim/slickclock` to `tjorim/slickclock-legacy`, then public
-   `tjorim/ElevenClock-rs` to `tjorim/SlickClock`. Update private clones and automation before reusing
-   the name. Their old URLs will now point at the public project.
-5. **Check the transition.** Update documentation, GitHub Pages, CI, packaging, download links and update
-   endpoints. Verify that existing ElevenClock-rs installations still receive the standalone clock.
-   Add migration notices to both private repositories, then archive them.
-6. **Release and reassess.** Ship all three flavours with SlickClock 1.0. Review the archives after
-   six months. Keep them by default. Consider deletion only as a separate decision after verifying the
-   migrated history, independent backups, saved GitHub records and release assets, and checking that
-   no builds, links or integrations still depend on either archive.
+- [ ] Land [PR #90](https://github.com/tjorim/slickclock/pull/90) and verify the standalone build on
+      Windows. Build Blurt with `cargo build --release -p blurt`, SlickClock with `cargo build --release`
+      and both with `cargo build --release --workspace`. Publish separate CI artifacts.
+- [ ] Keep Blurt quick to open with predictable word execution and SlickRun imports. Check that a fresh
+      install shows the bar with Notes enabled. Test the native word editor, basic settings, help and
+      month calendar without the clock, tray icon or SlickClock welcome guide.
+- [ ] Test switching between hosts. Keep words, history, notes and bar settings in the same profile.
+      A second Blurt invocation should reach the running bar without competing for hotkeys.
+- [ ] Choose a licence for SlickClock and Blurt and document attribution. ElevenClock-rs is Apache-2.0.
+- [ ] Check the product names before wider distribution.
 
-### Shared code and feature selection
+### What to try together
 
-- [ ] Keep a small entry point under `apps/` for each product. Share the clock, calendar, launcher,
-      Notes, Settings and Windows support code under `crates/`. Give the existing Blurt library a
-      distinct package name so `blurt` can name the standalone application.
-- [ ] Select components at build time with optional dependencies and Cargo features. Verify that
-      ElevenClock-rs builds without the launcher and Blurt without the taskbar clock. Decide separately
-      whether to offer the calendar in Blurt and timers, integrations or stores in either standalone build.
-- [ ] Let people switch included components on and off at runtime. Offer clock only, launcher only,
-      both or custom in SlickClock's guide. Hide unavailable settings and keep disabled components idle.
-
-### Moving between applications
-
-- [ ] Share component settings and user data, keeping startup choices and enabled components in a
-      profile per application. Migrate existing installations with a backup. Keep portable data local.
-- [ ] Coordinate ownership of the clock, launcher, hotkeys and shared files. If another application
-      already runs a component, explain which one owns it and keep the remaining components usable.
-- [ ] Test installing both standalone apps, switching to SlickClock and switching back. Check that
-      clock presets, words, aliases and Notes survive without duplicate hotkeys or lost edits.
-
-### Building and distributing each flavour
-
-- [ ] In CI, build each package separately with `cargo build --release -p slickclock`,
-      `cargo build --release -p elevenclock-rs` and `cargo build --release -p blurt`. Run tests for each package and the
-      workspace together. Track binary size, startup and idle resource use for each flavour.
-- [ ] Produce signed installers and portable ZIPs from one commit in a coordinated release. Give each
-      application its own name, icon, executable, installer identity and update channel. Test that an
-      update stays on the installed flavour.
-- [ ] Offer all three downloads on one site with a feature comparison and migration instructions.
-      Point existing project pages to the matching standalone downloads.
-- [ ] Offer a managed distribution with company policy and private stores. Prefer configuring the
-      standard build where possible. If needed, use a build manifest for custom branding and component
-      selection. Consider Lite, kiosk and developer builds only when there is demand and CI coverage.
-
-## Before sharing it
-
-- [ ] Choose a licence. ElevenClock-rs is Apache-2.0; Blurt has none yet.
-- [ ] Check the name for trademarks, given how close it is to SlickRun
+Start with opening the bar from the clock and jumping to a date from the bar. Compare that with using
+the two standalone programs together. If people want the same shortcuts across separate processes,
+try optional local communication that can be disabled by policy. Neither app should need the other
+to start. Revisit wider distribution of SlickClock only if the combined experience proves useful.
 
 ## Ideas for later
 
-These are proposals, in roughly the order I'd try them. First test SlickClock on Windows 11 (section 1)
-and finish the shared window work (section 5). Keep the clock useful on its own and the bar quick to open.
-People who turn off either part should still be able to use the other.
+These are possibilities, not release commitments. Keep everyday clock and launcher improvements ahead
+of general search, extensive theming and third-party extensions.
 
 ### Windows and releases
 
@@ -190,7 +168,7 @@ People who turn off either part should still be able to use the other.
 
 ### Finding and running commands (Blurt)
 
-- [ ] Offer a small list under the bar as you type. Keep today's one-line completion as a Classic option.
+- [ ] Offer an optional list under the bar. Keep today's one-line completion as the default.
       Both must honour exact names (`cal` stays `cal`) and existing keyboard shortcuts.
 - [ ] Search words, commands, history, installed applications and files together. Respect the user's choice
       of sources. Allow partial matches such as `vsc` for Visual Studio Code.
@@ -291,20 +269,18 @@ AI in the core app, automatic clipboard collection and expanding into a full tas
 
 ## Plugins, integrations and the marketplace
 
-Proposed work after sections 1 and 5. Words give people shortcuts, integrations connect to other apps,
-and plugins add capabilities. The marketplace lets people find and install any of these. SlickClock
-should still work with no stores, plugins or accounts configured.
-
-Start with two everyday tasks. An IT department should be able to update a shortcut for everyone without
-overwriting personal words. A shift worker should be able to see their next shift without opening Worktime.
+These are longer-term experiments for SlickClock. Keep the applications usable offline without accounts,
+plugins or stores. A shared word library should be useful in Blurt even if the marketplace never ships.
 
 ### Suggested order
 
-1. Give installed word packs an identity and support updates from a local folder or company share.
-2. Add signed catalogues, private HTTPS stores, enterprise policies and the marketplace in Settings.
-3. Try shared commands, variables and events with a built-in Worktime integration, starting read-only.
-4. Test the same interfaces with other integrations before publishing a plugin SDK.
-5. Open a public store once installation, review, updates and rollback work well in private stores.
+1. Try direct word subscriptions from a folder or company share. Let people select individual words
+   and receive changes to their targets without losing personal aliases.
+2. If teams need managed distribution, try signed private catalogues, offline stores and company policy.
+3. Separately, try a read-only Worktime integration in SlickClock. See whether showing the next shift
+   on the clock or calendar is useful before adding write actions or automation.
+4. Consider a plugin SDK only after several integrations need the same interfaces. Defer a public
+   marketplace until there is demand and a plan for review, updates, rollback and ongoing support.
 
 ### Marketplace and company stores
 
@@ -415,8 +391,8 @@ overwriting personal words. A shift worker should be able to see their next shif
 
 ### Plugin system
 
-- [ ] Let SlickClock host extensions. Blurt supplies command and suggestion hooks. ElevenClock-rs exposes
-      optional clock and calendar hooks and keeps working independently.
+- [ ] Host any extension runtime in SlickClock. Connect it to the bar, clock and calendar there.
+      Keep the standalone builds independent of the runtime.
 - [ ] Define shared interfaces for commands, search results, variables, clock and hover content, calendar
       entries, click and hotkey actions, events, scheduled work and settings. Respect disabled components
       and existing words.
