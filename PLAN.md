@@ -4,7 +4,8 @@
 
 Make SlickClock the flagship and the recommended download. Keep ElevenClock-rs available on its own
 and bring back standalone Blurt. Build all three from one Rust workspace in the SlickClock repository.
-Until the clock moves here, keep clock fixes in ElevenClock-rs and bar fixes in `crates/blurt`.
+Keep the public ElevenClock-rs repository and rename it to SlickClock after importing SlickClock's history.
+Until then, keep clock fixes in ElevenClock-rs and bar fixes in `crates/blurt`.
 Worktime stays a separate application with an optional integration.
 
 ## 1. Safe to use every day
@@ -105,10 +106,34 @@ in SlickClock before settling on a public API.
 | ElevenClock-rs | Taskbar clock and calendar |
 | Blurt | Command bar, words, calculator and optional Notes |
 
+### Repository migration
+
+The order is Blurt → SlickClock → ElevenClock-rs. The existing public repository keeps its issues,
+pull requests, releases and contributors. The two private repositories keep their own GitHub records.
+
+1. **Verify the Blurt import.** Compare all eight original commits with their counterparts under
+   `crates/blurt`. The hashes changed during import, so check the changes and attribution before
+   importing anything again. Record the mapping for future reference.
+2. **Prepare privately.** Back up all three repositories and verify the backups can be restored.
+   Inventory branches, tags, release assets, issues and pull requests separately. Review the full
+   history intended for publication for secrets and private information. Resolve Blurt's licensing
+   and preserve existing licences and credits before publishing.
+3. **Rehearse the merge.** In a private copy of ElevenClock-rs, import SlickClock's reviewed history
+   with authorship and dates intact. Resolve conflicting tags and paths, use local clock crates and
+   test all three builds and upgrades. Bring across any intervening changes before merging publicly.
+4. **Rename in order.** Rename private `tjorim/slickclock` to `tjorim/slickclock-legacy`, then public
+   `tjorim/ElevenClock-rs` to `tjorim/SlickClock`. Update private clones and automation before reusing
+   the name. Their old URLs will now point at the public project.
+5. **Check the transition.** Update documentation, GitHub Pages, CI, packaging, download links and update
+   endpoints. Verify that existing ElevenClock-rs installations still receive the standalone clock.
+   Add migration notices to both private repositories, then archive them.
+6. **Release and reassess.** Ship all three flavours with SlickClock 1.0. Review the archives after
+   six months. Keep them by default. Consider deletion only as a separate decision after verifying the
+   migrated history, independent backups, saved GitHub records and release assets, and checking that
+   no builds, links or integrations still depend on either archive.
+
 ### Shared code and feature selection
 
-- [ ] Bring ElevenClock-rs into this workspace, preserving history, licences and attribution. Replace the
-      pinned Git dependency with local crates once the standalone clock builds here.
 - [ ] Keep a small entry point under `apps/` for each product. Share the clock, calendar, launcher,
       Notes, Settings and Windows support code under `crates/`. Give the existing Blurt library a
       distinct package name so `blurt` can name the standalone application.
