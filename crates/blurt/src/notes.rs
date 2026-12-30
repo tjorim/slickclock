@@ -43,28 +43,32 @@ pub type Stamp = Option<(SystemTime, u64)>;
 pub struct Done {
     /// False if something was typed and it is not in the file.
     pub ok: bool,
+    /// The text that was compared with the file.
+    pub ours: Arc<str>,
     /// What is in the file, as far as we know, and its stamp then.
     pub saved: Arc<str>,
     pub stamp: Stamp,
     /// If the file was changed elsewhere: what was in it, and that together with ours.
     pub elsewhere: Option<(String, String)>,
 }
-/// Save `ours`, with what changed in the file since it was `base` and had the stamp `last`. This can take as long as
-/// the disk or network wants.
-pub fn exchange(store: &Store, base: &Arc<str>, ours: &Arc<str>, last: Stamp) -> Done {
-    let typed = ours != base;
-    let mut done = Done { ok: true, saved: base.clone(), stamp: last, elsewhere: None };
+/// Save the text that `ours` gives, with what changed in the file since it was `base` and had the stamp `last`. This
+/// can take as long as the disk or network wants, so it asks for the text again when it has read the file.
+pub fn exchange(store: &Store, base: &Arc<str>, ours: impl Fn() -> Arc<str>, last: Stamp) -> Done {
+    let mut done = Done { ok: true, ours: ours(), saved: base.clone(), stamp: last, elsewhere: None };
     // Before reading, so that a change right after it is seen the next time.
     let stamp = store.notes_stamp();
-    if !typed && stamp == last { return done }
-    let theirs = match store.notes_now() {
+    if done.ours == *base && stamp == last { return done }
+    let found = store.notes_now();
+    done.ours = ours();
+    let typed = done.ours != *base;
+    let theirs = match found {
         Ok(Some(t)) => lines(&t),
         // It is gone. What is here goes back only once there is something to save.
         Ok(None) if !typed => { done.stamp = stamp; return done }
         Ok(None) => base.to_string(),
         Err(_) => { done.ok = !typed; return done }
     };
-    let new = merge(base, ours, &theirs);
+    let new = merge(base, &done.ours, &theirs);
     let there = new == theirs;
     let changed = theirs != **base;
     if changed {
@@ -191,12 +195,15 @@ mod tests {
                 let broken = busy && dice(4) == 0;
                 let block = dir.join("notes.txt.tmp");
                 if broken { std::fs::create_dir(&block).unwrap() }
-                let sent: Arc<str> = pad.as_str().into();
-                let done = exchange(&store, &saved, &sent, stamp);
+                // Sometimes the window closes, and hands over its last text while the file is being read.
+                let mut texts = vec![Arc::<str>::from(pad.as_str())];
+                if busy && dice(3) == 0 { pad = add(&pad, &mut dice); texts.push(pad.as_str().into()) }
+                let asked = std::cell::Cell::new(0);
+                let done = exchange(&store, &saved, || texts[asked.replace(1).min(texts.len() - 1)].clone(), stamp);
                 if broken { std::fs::remove_dir(&block).unwrap() }
                 assert!(done.ok || broken);
                 if busy && dice(2) == 0 { pad = add(&pad, &mut dice) }
-                if let Some((_, new)) = done.elsewhere { pad = merge(&sent, &pad, &new) }
+                if let Some((_, new)) = done.elsewhere { pad = merge(&done.ours, &pad, &new) }
                 (saved, stamp) = (done.saved, done.stamp);
             }
             assert_eq!(pad, store.notes().unwrap());
@@ -210,7 +217,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let store = Store::new(dir.clone());
         store.save_notes("not\0text").unwrap();
-        let (base, ours) = ("a".into(), "b".into());
+        let (base, ours) = (Arc::from("a"), Arc::from("b"));
+        let exchange = |store: &Store, base: &Arc<str>, ours: &Arc<str>, last| exchange(store, base, || ours.clone(), last);
         assert!(!exchange(&store, &base, &ours, None).ok);
         // Nothing typed, so there is nothing to warn about.
         assert!(exchange(&store, &base, &base, None).ok);

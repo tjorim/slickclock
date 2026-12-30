@@ -1,7 +1,7 @@
 //! The notes window: a line to search with, a button and the notes, in the colors of Settings.
 use crate::{notes::{exchange, lines, merge, patch, Done, Stamp}, store::Frame};
 use super::{bgr, icon, util::*, Looks};
-use std::{cell::{Cell, RefCell}, ptr::{null, null_mut}, sync::{mpsc::{channel, Receiver, TryRecvError}, Arc}, time::{Duration, Instant}};
+use std::{cell::{Cell, RefCell}, ptr::{null, null_mut}, sync::{mpsc::{channel, Receiver, Sender, TryRecvError}, Arc, Mutex}, time::{Duration, Instant}};
 use windows_sys::Win32::{Foundation::*, Graphics::{Dwm::*, Gdi::*}, UI::{HiDpi::*, Input::KeyboardAndMouse::*, WindowsAndMessaging::*}};
 use windows_sys::Win32::{System::Ole::RevokeDragDrop, UI::{Controls::*, Shell::{DefSubclassProc, SetWindowSubclass}}};
 
@@ -18,9 +18,12 @@ thread_local! {
     static STAMP: Cell<Stamp> = const { Cell::new(None) };
     /// The notes may differ from `SAVED`.
     static CHANGED: Cell<bool> = const { Cell::new(false) };
-    /// The timer's save on another thread: the text it was given, when, and what will come of it. There is never a
-    /// second one, and nothing else here uses the file before it is done.
-    static JOB: RefCell<Option<(Arc<str>, Instant, Receiver<Done>)>> = const { RefCell::new(None) };
+    /// The thread that saves for the timer, as long as the window is open.
+    static WORKER: RefCell<Option<(Sender<Work>, Receiver<Done>)>> = const { RefCell::new(None) };
+    /// The save it is doing: the text, and since when. Nothing else here uses the file before it is done.
+    static JOB: RefCell<Option<(Arc<Mutex<Arc<str>>>, Instant)>> = const { RefCell::new(None) };
+    /// What the title says.
+    static FAILED: Cell<bool> = const { Cell::new(false) };
     static LOOKS: Cell<Looks> = const { Cell::new(Looks::NONE) };
     /// Behind the line to search with, and behind the notes.
     static BRUSHES: Cell<[HBRUSH; 2]> = const { Cell::new([null_mut(); 2]) };
@@ -33,6 +36,9 @@ const FIND_ID: usize = 10;
 const UNDO_ID: usize = 11;
 const PAD_ID: usize = 12;
 const DONE: u32 = WM_APP + 1;
+
+/// The text to save, which `save` can still replace, with `SAVED` and `STAMP`.
+type Work = (Arc<Mutex<Arc<str>>>, Arc<str>, Stamp);
 
 /// Scale a 96-dpi length to the screen that this window is on.
 fn dip(n: i32) -> i32 { n * unsafe { GetDpiForWindow(WIN.get()) }.max(96) as i32 / 96 }
@@ -72,6 +78,8 @@ pub fn show() {
         SAVED.set(content.into());
         STAMP.set(stamp);
         CHANGED.set(true);
+        FAILED.set(false);
+        WORKER.set(worker(h));
         for c in [find, undo, pad] { SetWindowSubclass(c, Some(keys), 1, 0); }
         super::drop::accept(h, true);
         SetTimer(h, 1, 2000, None);
@@ -273,46 +281,53 @@ pub fn shut() -> bool {
 /// waits for the disk; the timer does the same without waiting.
 pub fn save() -> bool {
     if WIN.get().is_null() { return true }
+    // If the timer's save is not writing yet, it can take everything along.
+    JOB.with_borrow(|j| if let Some((ours, _)) = j { *ours.lock().unwrap() = text(PAD.get()).into() });
     settle(true);
     CHANGED.set(false);
     let ours: Arc<str> = text(PAD.get()).into();
-    let done = exchange(&super::store(), &SAVED.with_borrow(Arc::clone), &ours, STAMP.get());
-    take(&ours, done)
+    take(exchange(&super::store(), &SAVED.with_borrow(Arc::clone), || ours.clone(), STAMP.get()))
+}
+/// None if Windows has no thread for us. It ends when nobody can give it work any more.
+fn worker(to: HWND) -> Option<(Sender<Work>, Receiver<Done>)> {
+    let ((give, work), (tell, done), store, to) = (channel::<Work>(), channel(), super::store(), to as usize);
+    std::thread::Builder::new().spawn(move || for (ours, base, last) in work {
+        let _ = tell.send(exchange(&store, &base, || ours.lock().unwrap().clone(), last));
+        unsafe { PostMessageW(to as HWND, DONE, 0, 0); }
+    }).ok().map(|_| (give, done))
 }
 /// The bar is on this thread too, and must not wait for a slow disk or network every time.
 fn tick() {
     settle(false);
     if JOB.with_borrow(Option::is_some) { return }
-    let (store, base, last, to) = (super::store(), SAVED.with_borrow(Arc::clone), STAMP.get(), WIN.get() as usize);
-    let ours = if CHANGED.replace(false) { text(PAD.get()).into() } else { base.clone() };
-    let (tell, done) = channel();
-    let sent = ours.clone();
-    let job = std::thread::Builder::new().spawn(move || {
-        let _ = tell.send(exchange(&store, &base, &ours, last));
-        unsafe { PostMessageW(to as HWND, DONE, 0, 0); }
-    });
-    if job.is_ok() { JOB.set(Some((sent, Instant::now(), done))) } else { save(); }
+    let base = SAVED.with_borrow(Arc::clone);
+    let ours = Arc::new(Mutex::new(if CHANGED.replace(false) { text(PAD.get()).into() } else { base.clone() }));
+    let work = (ours.clone(), base, STAMP.get());
+    if WORKER.with_borrow(|w| w.as_ref().is_some_and(|w| w.0.send(work).is_ok())) { JOB.set(Some((ours, Instant::now()))) } else { save(); }
 }
 /// Take over what the timer's save did. Without `wait`, only if it is done.
 fn settle(wait: bool) {
-    let Some((sent, since, job)) = JOB.take() else { return };
-    let done = if wait { job.recv().ok() } else {
-        match job.try_recv() {
-            Err(TryRecvError::Empty) => {
-                // The disk may never answer. Do not let someone type for an hour without knowing.
-                if since.elapsed() > Duration::from_secs(10) && (CHANGED.get() || SAVED.with_borrow(|s| *s != sent)) { title(false) }
-                return JOB.set(Some((sent, since, job)));
-            }
-            done => done.ok(),
+    let Some((ours, since)) = JOB.take() else { return };
+    let done = WORKER.with_borrow(|w| match w {
+        Some((_, done)) if wait => done.recv().map_err(|_| TryRecvError::Disconnected),
+        Some((_, done)) => done.try_recv(),
+        None => Err(TryRecvError::Disconnected),
+    });
+    match done {
+        Ok(done) => { take(done); }
+        Err(TryRecvError::Empty) => {
+            // The disk may never answer. Do not let someone type for an hour without knowing.
+            if since.elapsed() > Duration::from_secs(10) && (CHANGED.get() || SAVED.with_borrow(|s| *s != *ours.lock().unwrap())) { title(false) }
+            JOB.set(Some((ours, since)));
         }
-    };
-    match done { Some(done) => { take(&sent, done); } None => { CHANGED.set(true); title(false) } }
+        Err(_) => { CHANGED.set(true); title(false) }
+    }
 }
-/// `sent` was saved or not. More may have been typed since.
-fn take(sent: &str, done: Done) -> bool {
+/// The text was saved or not. More may have been typed since.
+fn take(done: Done) -> bool {
     if let Some((theirs, new)) = done.elsewhere {
         let now = text(PAD.get());
-        change_to(&now, &merge(sent, &now, &new));
+        change_to(&now, &merge(&done.ours, &now, &new));
         OPENED_AS.set(theirs);
     }
     SAVED.set(done.saved);
@@ -321,7 +336,9 @@ fn take(sent: &str, done: Done) -> bool {
     title(done.ok);
     done.ok
 }
-fn title(saved: bool) { set_text(WIN.get(), if saved { "Notes" } else { "Notes - NOT SAVED, will keep trying" }) }
+fn title(saved: bool) {
+    if FAILED.replace(!saved) == saved { set_text(WIN.get(), if saved { "Notes" } else { "Notes - NOT SAVED, will keep trying" }) }
+}
 
 /// Show other text, but leave the cursor and what is on the screen where they are.
 fn change_to(old: &str, new: &str) {
@@ -496,6 +513,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
         WM_DESTROY => {
             // It could still be writing when the notes are used again.
             settle(true);
+            WORKER.set(None);
             keep_place(h);
             RevokeDragDrop(h);
             for w in [&WIN, &PAD, &FIND, &UNDO] { w.set(null_mut()) }
