@@ -16,7 +16,7 @@ use windows_sys::Win32::{
     System::{
         DataExchange::{AddClipboardFormatListener, GetClipboardOwner, RemoveClipboardFormatListener, COPYDATASTRUCT},
         Environment::GetCommandLineW, Ole::*,
-        LibraryLoader::GetModuleHandleW,
+        LibraryLoader::GetModuleHandleW, SystemInformation::GetTickCount,
         Threading::{CreateMutexW, GetCurrentProcessId, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION},
     },
     UI::{Controls::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
@@ -30,11 +30,9 @@ struct Opening {
     came: std::sync::mpsc::Receiver<exec::Outcome>,
     word: Option<Box<Word>>,
     from: Option<String>,
-    since: Instant,
-    /// The window that was in front.
+    /// When it started, by the clock of `GetTickCount`, and the window that was in front.
+    since: u32,
     front: HWND,
-    /// What was in the queue behind it, and what else needs the network: that waits for this.
-    rest: VecDeque<(Instant, Action, Option<String>)>,
 }
 
 #[derive(Default)]
@@ -44,7 +42,7 @@ struct App {
     words: Vec<Word>,
     history: History,
     /// What is still to be done, and the line in the history that asked for it.
-    queue: VecDeque<(Instant, Action, Option<String>)>,
+    queue: crate::queue::Queue<(Action, Option<String>)>,
     opening: Option<Opening>,
     /// A word that could not open its target, and why, until it has been asked about.
     broken: Option<(Word, String)>,
@@ -795,16 +793,14 @@ fn answer(input: &str, run_as: RunAs) {
 fn drop_questions() { if app(|a| std::mem::take(&mut a.questions)).front().is_some() { layout() } }
 
 fn enqueue(steps: Vec<Step>, from: Option<String>) {
-    app(|a| {
-        let mut at = a.queue.back().map_or_else(Instant::now, |q| q.0.max(Instant::now()));
-        for s in steps { at += Duration::from_secs(s.wait as u64); a.queue.push_back((at, s.action, from.clone())); }
-    });
+    let steps = steps.into_iter().map(|s| (s.wait, (s.action, from.clone()))).collect();
+    app(|a| a.queue.add(steps, Instant::now()));
     pump();
 }
 fn pump() {
-    while let Some(a) = app(|a| if a.queue.front().is_some_and(|q| q.0 <= Instant::now()) { a.queue.pop_front() } else { None }) { perform(a.1, a.2) }
+    while let Some((action, from)) = app(|a| a.queue.next(Instant::now())) { perform(action, from) }
     unsafe {
-        match app(|a| a.queue.front().map(|q| q.0)) {
+        match app(|a| a.queue.when()) {
             Some(t) => { SetTimer(BAR.get(), QUEUE, t.saturating_duration_since(Instant::now()).as_millis() as u32 + 10, None); }
             None => { KillTimer(BAR.get(), QUEUE); }
         }
@@ -879,21 +875,15 @@ fn finished(result: Result<(), String>, from: Option<String>) {
 }
 /// Open it on another thread. What is in the queue waits for it, but what is asked for after this does not.
 fn open_far(action: Action, from: Option<String>) {
-    // The one before may be done, and only be waiting for the line that was typed.
-    opened();
-    let (action, rest) = match app(|a| {
-        let rest = std::mem::take(&mut a.queue);
-        let Some(o) = &mut a.opening else { return Some((action, rest)) };
-        o.rest.push_back((Instant::now(), action, from.clone()));
-        o.rest.extend(rest);
-        None
-    }) {
-        Some(new) => new,
-        None => return flash("Still waiting for the network; this comes next"),
+    let Some((action, from)) = app(|a| a.queue.network((action, from), Instant::now())) else {
+        // The one before may be over, and only be waiting for the line that was typed.
+        if !opened() { flash("Still waiting for the network; this comes next") }
+        return;
     };
-    let ((tell, came), bar, front) = (std::sync::mpsc::channel(), BAR.get() as usize, unsafe { GetForegroundWindow() });
+    let ((tell, came), bar) = (std::sync::mpsc::channel(), BAR.get() as usize);
+    let (since, front) = unsafe { (GetTickCount(), GetForegroundWindow()) };
     let word = if let Action::Open { word, .. } = &action { word.clone() } else { None };
-    app(|a| a.opening = Some(Opening { came, word, from, since: Instant::now(), front, rest }));
+    app(|a| a.opening = Some(Opening { came, word, from, since, front }));
     let done = { let tell = tell.clone(); move |outcome| { let _ = tell.send(outcome); unsafe { PostMessageW(bar as HWND, OPENED, 0, 0); } } };
     if !exec::open_far(action, done) {
         // The word is not to blame.
@@ -902,26 +892,32 @@ fn open_far(action: Action, from: Option<String>) {
         opened();
     }
 }
-/// See what came of opening something on another thread, if it is done.
-fn opened() {
+/// Nobody has touched the keyboard or the mouse since then, apart from letting go of Enter.
+fn untouched(since: u32) -> bool {
+    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    unsafe { GetLastInputInfo(&mut last) != 0 && (last.dwTime.wrapping_sub(since) as i32) < 500 }
+}
+/// See what came of opening something on another thread. False if there is nothing to see yet.
+fn opened() -> bool {
     unsafe {
         KillTimer(BAR.get(), OPENED as usize);
         // What follows can use the line, so it waits while someone is typing there.
         if ACTIVE.get() && !text(EDIT.get()).is_empty() {
             if app(|a| a.opening.is_some()) { SetTimer(BAR.get(), OPENED as usize, 500, None); }
-            return;
+            return false;
         }
     }
-    let Some((o, (result, typed))) = app(|a| { let came = a.opening.as_ref()?.came.try_recv().ok()?; Some((a.opening.take()?, came)) }) else { return };
-    app(|a| { a.queue.extend(o.rest); a.queue.make_contiguous().sort_by_key(|q| q.0) });
+    let Some((o, (result, typed))) = app(|a| { let came = a.opening.as_ref()?.came.try_recv().ok()?; Some((a.opening.take()?, came)) }) else { return false };
     let front = unsafe { GetForegroundWindow() };
-    // Whoever went on with something else keeps the keyboard, and only gets a message.
-    let free = !asking() && front == o.front && (front == BAR.get() || o.since.elapsed() < Duration::from_secs(1));
+    // Whoever went on with something else keeps the keyboard, and only gets a message. There may have been no window in
+    // front just after the bar was hidden.
+    let free = !asking() && (front == o.front || o.front.is_null()) && (front == BAR.get() || untouched(o.since));
+    let mut instead = vec![];
     match (result, typed, o.word) {
         (Err(_), Some(line), _) => {
             let steps = engine(|e| e.fallback(&line));
             if free && matches!(steps[0].action, Action::Fail(_)) { set_text(EDIT.get(), &line); activate(); }
-            enqueue(steps, o.from);
+            instead = steps.into_iter().map(|s| (s.wait, (s.action, o.from.clone()))).collect();
         }
         (Err(e), _, Some(w)) if !runs_by_itself(&w) => {
             failed(o.from.as_deref());
@@ -931,7 +927,9 @@ fn opened() {
         }
         (r, ..) => finished(r, o.from),
     }
+    app(|a| a.queue.done(instead, Instant::now()));
     pump();
+    true
 }
 /// Mark the line in the history, so that it shows in red.
 fn failed(line: Option<&str>) {
@@ -1276,7 +1274,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         }
         WM_HOTKEY if w == 1 => if ACTIVE.get() && GetForegroundWindow() == h { dismiss() } else { activate() },
         WM_HOTKEY => notes::show(),
-        OPENED => opened(),
+        OPENED => { opened(); }
         WAKE => activate(),
         MAIL => open_mail(),
         RELOAD if w == 1 => match store().words() {
@@ -1302,7 +1300,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
         WM_KEYDOWN if w as u16 == VK_APPS || w as u16 == VK_F10 && down(VK_SHIFT) => main_menu(),
         WM_TIMER if w == QUEUE => pump(),
         WM_TIMER if w == PULSE => unpulse(),
-        WM_TIMER if w == OPENED as usize => opened(),
+        WM_TIMER if w == OPENED as usize => { opened(); }
         WM_TIMER => {
             let mut last = app(|a| a.cpu_last);
             let busy = exec::cpu(&mut last);
