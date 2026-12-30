@@ -50,9 +50,6 @@ const SAVE: usize = 3;
 const SAVE_MS: u32 = 700;
 const SETTLE: usize = 2;
 const CHIME: usize = 4;
-const CLOSED: usize = 5;
-/// How often to look whether the settings window has closed. The clock does not say so.
-const CLOSED_MS: u32 = 10_000;
 /// How often to look whether the chime is due.
 const CHIME_MS: u32 = 1000;
 /// How long the command bar usually needs to close. After that it is probably asking something.
@@ -496,10 +493,6 @@ fn asked(ask: Ask) {
             SetTimer(HOST.get(), SAVE, SAVE_MS, None);
         },
         Ask::Line(line) => open(line),
-        // SAFETY: a timer on our own window.
-        Ask::Shown => unsafe {
-            SetTimer(HOST.get(), CLOSED, CLOSED_MS, None);
-        },
         Ask::Chime { on, ahead } => {
             time_chime(on, ahead);
             if let Err(e) = bar::store().change_settings(|s| (s.chime, s.chime_ahead) = (on, ahead)) {
@@ -675,13 +668,6 @@ unsafe extern "system" fn host_proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LR
         WM_TIMER if w == RETRY => deliver(),
         WM_TIMER if w == SETTLE => publish(true),
         WM_TIMER if w == CHIME => chime(),
-        WM_TIMER if w == CLOSED => {
-            if settings_window().is_null() {
-                // SAFETY: a timer on our own window.
-                unsafe { KillTimer(h, CLOSED) };
-                settings::closed();
-            }
-        }
         WM_TIMER if w == SAVE => {
             // SAFETY: a timer on our own window.
             unsafe { KillTimer(h, SAVE) };

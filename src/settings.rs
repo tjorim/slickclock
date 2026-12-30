@@ -122,8 +122,6 @@ pub enum Ask {
     Copy(String),
     /// Remember that the welcome guide is done.
     Welcomed,
-    /// The window opens. Call `closed` once it is gone.
-    Shown,
 }
 
 /// What the first two switches show.
@@ -162,8 +160,6 @@ struct State {
     trouble: String,
     read: Option<Instant>,
     fonts: Vec<String>,
-    /// The main thread was asked to call `closed`.
-    watched: bool,
     /// Whether there are words of SlickRun to import.
     slickrun: bool,
 }
@@ -193,11 +189,6 @@ pub fn set_fresh(fresh: bool) {
 /// Save what was typed. False if that failed; the pages then say why.
 pub fn flush() -> bool {
     with(State::flush)
-}
-
-/// The window is gone.
-pub fn closed() {
-    with(State::closed);
 }
 
 /// Show the list of words.
@@ -280,7 +271,7 @@ impl State {
     /// Let go of what `refresh` can read again, which is much with many words. What was typed stays: it may not be saved.
     fn closed(&mut self) {
         (self.words, self.fonts) = Default::default();
-        (self.stamp, self.read, self.watched) = (None, None, false);
+        (self.stamp, self.read) = (None, None);
     }
 
     /// A question from the window can still be waiting for its answer when the words are gone.
@@ -1040,14 +1031,10 @@ impl<F: Fn(Ask)> Container for Pages<F> {
     }
 
     fn pages(&mut self) -> Vec<ContainerPage> {
-        let (watched, pages) = with(|s| {
+        with(|s| {
             s.refresh();
-            (std::mem::replace(&mut s.watched, true), s.pages())
-        });
-        if !watched {
-            (self.ask)(Ask::Shown);
-        }
-        pages
+            s.pages()
+        })
     }
 
     fn clock_switch(&mut self) -> Option<Row> {
@@ -1069,6 +1056,10 @@ impl<F: Fn(Ask)> Container for Pages<F> {
         if done && with(|s| std::mem::take(&mut s.fresh)) {
             (self.ask)(Ask::Welcomed);
         }
+    }
+
+    fn settings_closed(&mut self) {
+        with(State::closed);
     }
 
     fn changed(&mut self, change: Change) {
