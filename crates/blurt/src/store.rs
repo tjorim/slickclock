@@ -5,7 +5,7 @@
 //! computer may change them too.
 use crate::{config::{pairs, Config}, words::{self, Word}};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::{fs, io, path::{Path, PathBuf}, sync::{Mutex, MutexGuard}, time::SystemTime};
+use std::{fs, io, path::{Path, PathBuf}, sync::{Condvar, Mutex, MutexGuard}, time::{Duration, Instant, SystemTime}};
 
 /// Goes up when an older SlickClock could no longer read the files correctly.
 const VERSION: u32 = 1;
@@ -214,22 +214,26 @@ pub struct HistorySaver {
     /// Held during a write, so that an older text never lands on a newer one.
     writing: Mutex<()>,
     waiting: Mutex<Waiting>,
+    /// The thread has nothing left to write.
+    idle: Condvar,
 }
 struct Waiting {
     text: Option<String>,
     /// There is a thread that will look here again.
     helped: bool,
+    /// When the last text came.
+    since: Option<Instant>,
 }
 impl HistorySaver {
     #[allow(clippy::new_without_default)]
-    pub const fn new() -> Self { Self { writing: Mutex::new(()), waiting: Mutex::new(Waiting { text: None, helped: false }) } }
+    pub const fn new() -> Self { Self { writing: Mutex::new(()), waiting: Mutex::new(Waiting { text: None, helped: false, since: None }), idle: Condvar::new() } }
 
     /// Start writing now, on another thread. A newer text takes the place of one that still waits. `failed` can be
     /// called on that thread.
     pub fn later(&'static self, store: &Store, text: String, failed: impl Fn() + Clone + Send + 'static) {
         {
             let mut w = hold(&self.waiting);
-            w.text = Some(text);
+            (w.text, w.since) = (Some(text), Some(Instant::now()));
             if std::mem::replace(&mut w.helped, true) { return }
         }
         let (there, tell) = (Store::new(store.dir.clone()), failed.clone());
@@ -245,9 +249,16 @@ impl HistorySaver {
         let text = {
             let mut w = hold(&self.waiting);
             w.helped = w.text.is_some();
+            if !w.helped { self.idle.notify_all() }
             w.text.take()?
         };
         Some(store.save_history(&text))
+    }
+    /// Give what was given to `later` a chance to be written, but no longer than this after it came.
+    pub fn wait(&self, patience: Duration) {
+        let w = hold(&self.waiting);
+        let left = w.since.map_or(Duration::ZERO, |t| patience.saturating_sub(t.elapsed()));
+        drop(self.idle.wait_timeout_while(w, left, |w| w.helped));
     }
     /// Come back once everything given to `later` was written.
     pub fn finish(&self, store: &Store) -> io::Result<()> {
@@ -520,6 +531,30 @@ mod tests {
         h.later(&s, "d".into(), || panic!());
         while hold(&h.waiting).helped { std::thread::yield_now() }
         assert_eq!(s.history().unwrap(), "d");
+    }
+
+    #[test]
+    fn waiting_for_history_ends_when_it_is_written_or_takes_too_long() {
+        let t = Temp::new("wait");
+        let (s, h) = (t.store(), saver());
+        let (start, long) = (Instant::now(), Duration::from_secs(60));
+        h.wait(long);
+        for i in 0..50 {
+            h.later(&s, i.to_string(), || panic!());
+            h.wait(long);
+            assert_eq!(s.history().unwrap(), i.to_string());
+        }
+        assert!(start.elapsed() < long);
+        let disk = hold(&h.writing);
+        h.later(&s, "slow".into(), || panic!());
+        let start = Instant::now();
+        // One limit for all of them, however many programs a word starts.
+        for _ in 0..1000 { h.wait(Duration::from_millis(50)) }
+        assert!(start.elapsed() < Duration::from_secs(10));
+        assert_eq!(s.history().unwrap(), "49");
+        drop(disk);
+        h.finish(&s).unwrap();
+        assert_eq!(s.history().unwrap(), "slow");
     }
 
     #[test]

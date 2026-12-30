@@ -81,6 +81,8 @@ fn looks() -> Looks { WITHIN.with_borrow(|w| w.as_ref().map_or(Looks::NONE, |w| 
 fn words() -> Vec<Word> { app(|a| a.words.clone()) }
 
 static HISTORY: HistorySaver = HistorySaver::new();
+/// How long a program may wait for the history. Most disks need less, and then the line is safe before it starts.
+const PATIENCE: Duration = Duration::from_millis(50);
 const UNSAVED: u32 = WM_APP + 10;
 const WAKE: u32 = WM_APP + 2;
 const MAIL: u32 = WM_APP + 3;
@@ -409,7 +411,7 @@ fn save_history() {
     let t = app(|a| a.history.dump());
     if HISTORY.now(&store(), &t).is_err() { unsaved() }
 }
-/// Do not wait for the disk: it may be slow, and what was typed should start at once.
+/// Do not wait long for a slow disk: what was typed should start at once.
 fn save_history_later() {
     let (t, bar) = (app(|a| a.history.dump()), BAR.get() as usize);
     HISTORY.later(&store(), t, move || unsafe { PostMessageW(bar as HWND, UNSAVED, 0, 0); });
@@ -804,6 +806,7 @@ fn pump() {
     }
 }
 fn perform(action: Action, from: Option<String>) {
+    if matches!(action, Action::Open { .. }) { HISTORY.wait(PATIENCE) }
     let asking = matches!(action, Action::Ask(..));
     let mut later = false;
     let result = match action {
