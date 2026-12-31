@@ -22,7 +22,7 @@ thread_local! {
     /// The thread that saves for the timer, as long as the window is open.
     static WORKER: RefCell<Option<(Sender<Work>, Receiver<Done>)>> = const { RefCell::new(None) };
     /// The save it is doing: the text, and since when. Nothing else here uses the file before it is done.
-    static JOB: RefCell<Option<(Arc<Mutex<Arc<str>>>, Instant)>> = const { RefCell::new(None) };
+    static JOB: RefCell<Option<Job>> = const { RefCell::new(None) };
     /// What the title says.
     static FAILED: Cell<bool> = const { Cell::new(false) };
     static LOOKS: Cell<Looks> = const { Cell::new(Looks::NONE) };
@@ -32,12 +32,18 @@ thread_local! {
     /// The pointer is on the button.
     static OVER: Cell<bool> = const { Cell::new(false) };
     static BAR_SHOWS: Cell<bool> = const { Cell::new(true) };
+    /// How many ticks are still to be skipped, while someone works in another window.
+    static SKIP: Cell<u8> = const { Cell::new(0) };
 }
+/// Then only one tick in so many looks at the file.
+const SKIPPING: u8 = 5;
 const FIND_ID: usize = 10;
 const UNDO_ID: usize = 11;
 const PAD_ID: usize = 12;
 const DONE: u32 = WM_APP + 1;
 
+/// The text a save is writing, which `save` can still replace, and since when.
+type Job = (Arc<Mutex<Arc<str>>>, Instant);
 /// The text to save, which `save` can still replace, with `SAVED` and `STAMP`.
 type Work = (Arc<Mutex<Arc<str>>>, Arc<str>, Stamp);
 
@@ -307,6 +313,11 @@ fn worker(to: HWND) -> Option<(Sender<Work>, Receiver<Done>)> {
 fn tick() {
     settle(false);
     if JOB.with_borrow(Option::is_some) { return }
+    // Nobody types here now, so there is nothing to save, and coming back looks at once.
+    if !CHANGED.get() && unsafe { GetForegroundWindow() } != WIN.get() {
+        if SKIP.get() > 0 { return SKIP.set(SKIP.get() - 1) }
+        SKIP.set(SKIPPING - 1);
+    } else { SKIP.set(0) }
     let base = SAVED.with_borrow(Arc::clone);
     let ours = Arc::new(Mutex::new(if CHANGED.replace(false) { text(PAD.get()).into() } else { base.clone() }));
     let work = (ours.clone(), base, STAMP.get());
@@ -508,6 +519,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             SetFocus(PAD.get());
         }
         WM_TIMER => tick(),
+        WM_ACTIVATE => {
+            if w & 0xFFFF != 0 && SKIP.replace(0) > 0 { tick() }
+            return DefWindowProcW(h, m, w, l);
+        }
         DONE => settle(false),
         WM_CLOSE => {
             if save() || confirm(h, "Your notes could not be saved. Close and lose the changes?") {
@@ -528,6 +543,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             // Only now: while there is a window, a save would think that the file was empty.
             for text in [&OPENED_AS, &SAVED] { text.take(); }
             OVER.set(false);
+            SKIP.set(0);
         }
         _ => return DefWindowProcW(h, m, w, l),
     }

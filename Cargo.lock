@@ -6,6 +6,7 @@ version = 4
 name = "blurt"
 version = "0.2.0"
 dependencies = [
+ "embed-manifest",
  "serde",
  "serde_json",
  "windows-sys",
@@ -30,7 +31,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "clock-core"
 version = "0.6.0"
-source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=7386b8cb76ac457481b7f45d8e9af41fb219014d#7386b8cb76ac457481b7f45d8e9af41fb219014d"
+source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=7c5087133993cac922b4fc9753a30f9e94cf649b#7c5087133993cac922b4fc9753a30f9e94cf649b"
 dependencies = [
  "time",
 ]
@@ -38,7 +39,7 @@ dependencies = [
 [[package]]
 name = "clock-windows"
 version = "0.6.0"
-source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=7386b8cb76ac457481b7f45d8e9af41fb219014d#7386b8cb76ac457481b7f45d8e9af41fb219014d"
+source = "git+https://github.com/tjorim/ElevenClock-rs.git?rev=7c5087133993cac922b4fc9753a30f9e94cf649b#7c5087133993cac922b4fc9753a30f9e94cf649b"
 dependencies = [
  "clock-core",
  "libc",

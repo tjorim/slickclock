@@ -38,10 +38,10 @@ pub fn set_text(h: HWND, s: &str) { unsafe { SetWindowTextW(h, wide(s).as_ptr())
 pub fn send(h: HWND, msg: u32, w: usize, l: isize) -> isize { unsafe { SendMessageW(h, msg, w, l) } }
 
 pub fn complain(owner: HWND, s: &str) {
-    unsafe { MessageBoxW(owner, wide(s).as_ptr(), wide(super::NAME).as_ptr(), MB_OK | MB_ICONWARNING); }
+    unsafe { MessageBoxW(owner, wide(s).as_ptr(), wide(super::name()).as_ptr(), MB_OK | MB_ICONWARNING); }
 }
 pub fn confirm(owner: HWND, s: &str) -> bool {
-    unsafe { MessageBoxW(owner, wide(s).as_ptr(), wide(super::NAME).as_ptr(), MB_YESNO | MB_ICONQUESTION) == IDYES }
+    unsafe { MessageBoxW(owner, wide(s).as_ptr(), wide(super::name()).as_ptr(), MB_YESNO | MB_ICONQUESTION) == IDYES }
 }
 
 pub fn font(name: &str, points: i32) -> HFONT {
@@ -177,6 +177,8 @@ pub fn clipboard_or_files() -> String {
     let text = clipboard();
     if text.is_empty() { crate::engine::file_list(&clipboard_files()) } else { text }
 }
+// A window handle is only passed on to Windows, never dereferenced here.
+#[allow(clippy::not_unsafe_ptr_arg_deref)]
 pub fn set_clipboard(owner: HWND, s: &str) -> bool {
     let w = wide(s);
     unsafe {
