@@ -5,21 +5,24 @@
 The first priority is a fast, reliable Windows 11 clock. People in manufacturing, planning and
 logistics need to see the ISO week date (`YYWW.D`) at a glance, including around New Year.
 
-| Project | Role | Where the work belongs |
-| --- | --- | --- |
-| [ElevenClock-rs](https://github.com/tjorim/ElevenClock-rs) | Primary project, with its own releases and managed deployment | Clock, calendar, installer and updates in its existing repository |
-| Blurt | Small standalone SlickRun alternative | Command bar, words, calculator and Notes in `crates/blurt` here |
-| SlickClock | Public experiment combining the two | Try features that benefit from having both the clock and bar in one program |
+Keep three independently buildable applications. [ElevenClock-rs](https://github.com/tjorim/ElevenClock-rs)
+remains the flagship and recommended download. Keep its repository name and
+[project website](https://tjorim.github.io/ElevenClock-rs/). List the other two applications as optional
+downloads with a short explanation of who each one suits.
 
-Keep the repositories separate. There is no planned merger, rename or coordinated 1.0 release.
-Worktime also stays independent. The sections on the combined interface below describe SlickClock only.
+| Application | Taskbar clock | Command bar | Development priority |
+| --- | --- | --- | --- |
+| ElevenClock-rs | Included | Absent | First priority for reliability, calendar features and deployment |
+| Blurt | Absent | Included | Secondary priority for fast commands and SlickRun compatibility |
+| SlickClock | Optional | Optional | Experimental features that use the clock and bar together |
+
+In SlickClock, keep one tray menu and one Settings window. Users can run the clock alone, the bar
+alone, both or neither. Remember both switches across restarts. Turning off one component should
+release its resources and leave the other usable. Standalone Blurt remains a separate choice for
+people who only want the launcher, calculator and Notes.
 
 ### ElevenClock-rs priorities
 
-- [ ] Complete the managed package assessment and test installation, offline startup from the local
-      cache, upgrades and rollback on Windows 11. Check migration from portable and older managed copies.
-- [ ] Let IT control managed updates independently of public releases. Show who manages updates and
-      test moving from a newer portable version to an older approved build without losing settings.
 - [ ] Check the ISO week year, week 53 and Monday through Sunday numbering in the clock, calendar and
       copied dates. For example, 1 January 2021 must read `2053.5` and 4 January must read `2101.1`.
 - [ ] Test Explorer restarts, sleep, docking and mixed display scaling. Track crashes, startup time,
@@ -27,10 +30,50 @@ Worktime also stays independent. The sections on the combined interface below de
 - [ ] Document support, diagnostics, recovery and release steps so another maintainer can help.
       Use feedback from people doing shift planning and scheduling to prioritise calendar changes.
 
-Keep launcher code, plugin runtimes and marketplace connections out of the managed clock.
-A SlickClock experiment must never be a prerequisite for a clock fix or release.
+### Builds and releases
 
-## 1. Safe to use every day
+- [ ] Keep Blurt, plugin runtimes and marketplace connections out of every standalone ElevenClock-rs
+      build. Check the dependency tree in CI. Build Blurt without the taskbar clock libraries.
+- [ ] Test and package each application independently. Give each its own version, release notes and
+      update path. Verify that upgrading ElevenClock-rs never installs Blurt or switches to SlickClock.
+      A clock fix can ship while an experimental feature is unfinished.
+- [ ] Track startup time, idle CPU use, memory and binary size for each application. Measure SlickClock
+      with each switch on its own and with both enabled.
+- [ ] Document how a second maintainer can build, test, publish and roll back a release, including how
+      to deliver a critical fix to a supported older version.
+
+### ElevenClock-rs deployment
+
+Prefer the standard installer for individual users and software deployment tools. Keep the portable ZIP
+for people who want to run the clock without installing it. The managed ZIP serves a third use case.
+Its launcher updates a cached local copy from a central share for users who may be offline.
+
+- [ ] Test silent installation, detection, upgrade, rollback and removal on Windows 11. Verify offline
+      startup and recovery when the share becomes reachable again.
+- [ ] Test moving from portable and managed copies to the installer. Preserve preferences, presets and
+      startup choices and check that only one clock starts at sign-in.
+- [ ] Let administrators control updates separately from public releases. Document how to disable public
+      update checks and how users can tell who provides updates.
+- [ ] Test the case where a portable copy is newer than the deployed installer. If the older version
+      cannot read the settings, preserve the original file, explain the fallback and test recovery
+      after reinstalling the newer version.
+
+### Decisions to revisit
+
+**Managed ZIP.** Keep supporting existing installations. Before retiring the launcher, verify that
+deployment tools can deliver a subsequent upgrade and an urgent fix, and find out who still relies
+on share-based updates. If those users have a workable alternative, publish migration instructions,
+allow a transition period and retain installer migration support. Keep the deployment documentation
+and policy controls either way.
+
+**Repository layout.** Keep clock work in ElevenClock-rs and the launcher in `crates/blurt` here for now.
+If coordinating changes across repositories becomes costly, consider bringing SlickClock and Blurt
+into the ElevenClock-rs workspace. Preserve history, licences and attribution. First demonstrate that
+each application can still build, test and ship independently. Reuse Rust libraries for dates, calendar
+logic, Windows controls and settings where this removes duplication. Keep the existing project name,
+website and clock update path regardless of where the source lives.
+
+## 1. SlickClock reliability
 
 - [ ] Try SlickClock on real Windows 11, with one and several screens
 - [x] Start at sign-in once, from the settings window
@@ -45,6 +88,8 @@ A SlickClock experiment must never be a prerequisite for a clock fix or release.
 
 - [x] One tray icon and menu instead of two
 - [x] Switches for the clock and the command bar
+- [ ] Test all four switch combinations across restarts. With both off, Settings and the tray menu
+      must still work. Check that disabling the bar releases its hotkeys and keeps words and notes.
 - [ ] Tell people about the clock's problems and updates, which its own tray icon used to do
 - [x] SlickClock's own name in the settings window
 - [x] Its own icon there and on `slickclock.exe`
@@ -154,8 +199,8 @@ to start. Revisit wider distribution of SlickClock only if the combined experien
 
 ## Ideas for later
 
-These are possibilities, not release commitments. Keep everyday clock and launcher improvements ahead
-of general search, extensive theming and third-party extensions.
+The following ideas are exploratory. Prioritise everyday clock and launcher improvements over general
+search, extensive theming and third-party extensions.
 
 ### Windows and releases
 
@@ -169,6 +214,10 @@ of general search, extensive theming and third-party extensions.
       when the user asks for it.
 
 ### Finding and running commands (Blurt)
+
+Running a known word should be fast and predictable. Users should be able to import
+their SlickRun library and keep using familiar commands without navigating a result list or waiting
+for a background index. Prefer optional search providers for broader searches.
 
 - [ ] Offer an optional list under the bar. Keep today's one-line completion as the default.
       Both must honour exact names (`cal` stays `cal`) and existing keyboard shortcuts.
@@ -271,8 +320,9 @@ AI in the core app, automatic clipboard collection and expanding into a full tas
 
 ## Plugins, integrations and the marketplace
 
-These are longer-term experiments for SlickClock. Keep the applications usable offline without accounts,
-plugins or stores. A shared word library should be useful in Blurt even if the marketplace never ships.
+Worktime stays an independent application. Try integrations and plugins in SlickClock first.
+Keep the applications usable offline without accounts, plugins or stores.
+A shared word library should be useful in Blurt even if the marketplace never ships.
 
 ### Suggested order
 
