@@ -37,7 +37,9 @@ A SlickClock experiment must never be a prerequisite for a clock fix or release.
 - [x] Turn off the clock's update check, which looks for ElevenClock-rs releases
 - [x] Settings, words and notes in SlickClock's own folder, as JSON and plain text. The clock's settings stay shared
       with ElevenClock-rs.
-- [ ] Verify the Windows build and smoke tests on GitHub Actions for both executables.
+- [x] Build and smoke-test both executables on Windows in GitHub Actions and upload separate artifacts.
+      [The first successful run for both builds](https://github.com/tjorim/slickclock/actions/runs/52838101525)
+      exercised the two command bars. Multi-monitor taskbar testing remains a separate check.
 
 ## 2. The combined SlickClock interface
 
@@ -132,9 +134,9 @@ in SlickClock before settling on a public API.
 
 ### Standalone build
 
-- [ ] Land [PR #90](https://github.com/tjorim/slickclock/pull/90) and verify the standalone build on
-      Windows. Build Blurt with `cargo build --release -p blurt`, SlickClock with `cargo build --release`
-      and both with `cargo build --release --workspace`. Publish separate CI artifacts.
+- [x] Restore standalone Blurt in [PR #90](https://github.com/tjorim/slickclock/pull/90).
+      Build Blurt with `cargo build --release -p blurt`, SlickClock with `cargo build --release`
+      and both with `cargo build --release --workspace`.
 - [ ] Keep Blurt quick to open with predictable word execution and SlickRun imports. Check that a fresh
       install shows the bar with Notes enabled. Test the native word editor, basic settings, help and
       month calendar without the clock, tray icon or SlickClock welcome guide.
